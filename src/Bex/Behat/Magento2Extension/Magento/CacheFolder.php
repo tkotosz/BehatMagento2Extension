@@ -63,7 +63,10 @@ final class CacheFolder
         ];
     }
 
-    private function path(): string
+    /**
+     * The folder of the current DI fingerprint; needs Magento's components to be registered (see magentoDirectories())
+     */
+    public function path(): string
     {
         if ($this->path === null) {
             $projectFolder = $this->baseFolder . '/' . sha1($this->projectRoot);

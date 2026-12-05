@@ -334,6 +334,18 @@ class FeatureContext implements Context
         }
     }
 
+    #[Then('I should not see the message :message')]
+    public function iShouldNotSeeTheMessage(string $message): void
+    {
+        if (str_contains($this->getOutput(), $message)) {
+            throw new RuntimeException(sprintf(
+                "Behat output contained the message \"%s\".\nOutput:\n%s",
+                $message,
+                $this->getOutput()
+            ));
+        }
+    }
+
     #[Then('the compiled Magento project is unchanged')]
     public function theCompiledMagentoProjectIsUnchanged(): void
     {
