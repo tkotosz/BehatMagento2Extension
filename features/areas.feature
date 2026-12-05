@@ -108,7 +108,7 @@ Feature: Running a suite in a Magento area
               ->withExtension(new Extension(Magento2Extension::class))
               ->withSuite(new Suite('default', [
                   'contexts' => ['FeatureContext'],
-                  'services' => '@bex_magento2.service_container',
+                  'magento' => [],
                   'autowire' => true,
               ]))
       );
@@ -139,7 +139,6 @@ Feature: Running a suite in a Magento area
               ->withExtension(new Extension(Magento2Extension::class))
               ->withSuite(new Suite('default', [
                   'contexts' => ['FeatureContext'],
-                  'services' => '@bex_magento2.service_container',
                   'autowire' => true,
                   'magento' => ['area' => 'frontend'],
               ]))
@@ -171,7 +170,6 @@ Feature: Running a suite in a Magento area
               ->withExtension(new Extension(Magento2Extension::class))
               ->withSuite(new Suite('default', [
                   'contexts' => ['FeatureContext'],
-                  'services' => '@bex_magento2.service_container',
                   'autowire' => true,
                   'magento' => ['area' => 'adminhtml'],
               ]))
@@ -210,14 +208,13 @@ Feature: Running a suite in a Magento area
               ->withSuite(
                   (new Suite('global', [
                       'contexts' => ['FeatureContext'],
-                      'services' => '@bex_magento2.service_container',
+                      'magento' => [],
                       'autowire' => true,
                   ]))->withFilter(new TagFilter('@global'))
               )
               ->withSuite(
                   (new Suite('frontend', [
                       'contexts' => ['FeatureContext'],
-                      'services' => '@bex_magento2.service_container',
                       'autowire' => true,
                       'magento' => ['area' => 'frontend'],
                   ]))->withFilter(new TagFilter('@frontend'))
@@ -250,7 +247,6 @@ Feature: Running a suite in a Magento area
               ->withExtension(new Extension(Magento2Extension::class))
               ->withSuite(new Suite('default', [
                   'contexts' => ['FeatureContext'],
-                  'services' => '@bex_magento2.service_container',
                   'autowire' => true,
                   'magento' => ['area' => 'storefront'],
               ]))

@@ -59,7 +59,7 @@ Feature: Injecting Magento services into contexts
               ->withExtension(new Extension(Magento2Extension::class))
               ->withSuite(new Suite('default', [
                   'contexts' => ['FeatureContext'],
-                  'services' => '@bex_magento2.service_container',
+                  'magento' => [],
                   'autowire' => true,
               ]))
       );
@@ -183,7 +183,7 @@ Feature: Injecting Magento services into contexts
           (new Profile('default'))
               ->withExtension(new Extension(Magento2Extension::class))
               ->withSuite(
-                  (new Suite('default', ['services' => '@bex_magento2.service_container']))
+                  (new Suite('default', ['magento' => []]))
                       ->addContext('FeatureContext', ['@Acme\Shop\Service\PriceFormatterInterface'])
               )
       );

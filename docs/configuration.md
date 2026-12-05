@@ -17,17 +17,18 @@ Magento's bootstrap file was not found at <path>. Set its path in the bootstrap 
 
 ## Suites that use Magento
 
-A suite uses Magento when its `services` setting is the extension's service container:
+A suite uses Magento when it has a `magento` setting. `[]` means the defaults (see below):
 
 ```php
 new Suite('default', [
     'contexts' => [FeatureContext::class],
-    'services' => '@bex_magento2.service_container',
     'autowire' => true,
+    'magento' => [],
 ])
 ```
 
-- `services`: Behat asks this container for the services of the suite's contexts (see [Injecting services](injecting-services.md)).
+- `magento`: the extension starts Magento for the suite and gives it the extension's service container (Behat's
+  `services` setting), which creates Magento services (see [Injecting services](injecting-services.md)).
 - `autowire`: Behat fills in class and interface arguments of context constructors, steps and transformations on its own.
   Without it, you list the services in the configuration.
 
@@ -57,8 +58,8 @@ The Magento area "storefront" does not exist. The areas of this project are: glo
 The override area "tst" has no DI configuration: no enabled module has an etc/tst/di.xml file.
 ```
 
-A suite with a `magento` setting must also use the extension's service container, otherwise the setting would have no
-effect. Behat stops with an error then.
+A suite that uses Magento gets its services from Magento, so it can't have a `services` setting of its own. Behat stops
+with an error then.
 
 ## Several suites
 
@@ -70,14 +71,13 @@ return (new Config())->withProfile(
         ->withExtension(new Extension(Magento2Extension::class))
         ->withSuite(new Suite('application', [
             'contexts' => [ApplicationContext::class],
-            'services' => '@bex_magento2.service_container',
             'autowire' => true,
             'magento' => ['override_areas' => ['test']],
         ]))
         ->withSuite(new Suite('integration', [
             'contexts' => [IntegrationContext::class],
-            'services' => '@bex_magento2.service_container',
             'autowire' => true,
+            'magento' => [],
         ]))
 );
 ```

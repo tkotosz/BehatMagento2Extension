@@ -8,6 +8,7 @@ use Behat\Behat\HelperContainer\ServiceContainer\HelperContainerExtension;
 use Behat\Testwork\EventDispatcher\ServiceContainer\EventDispatcherExtension;
 use Behat\Testwork\ServiceContainer\Extension;
 use Behat\Testwork\ServiceContainer\ExtensionManager;
+use Behat\Testwork\Suite\Exception\SuiteConfigurationException;
 use Bex\Behat\Magento2Extension\HelperContainer\MagentoServiceContainer;
 use Bex\Behat\Magento2Extension\Listener\ObjectManagerLifecycle;
 use Bex\Behat\Magento2Extension\Magento\ObjectManagerBuilder;
@@ -20,15 +21,15 @@ use Symfony\Component\DependencyInjection\Reference;
 /**
  * Entry point of the extension: its configuration and the services it adds to Behat
  *
- * A suite uses Magento by setting its `services` to the container of this extension (see SERVICE_CONTAINER_ID).
- * The suite's `magento` setting chooses the area and the override areas.
+ * A suite uses Magento when it has a `magento` setting, which chooses the area and the override areas. The extension
+ * then gives the suite its service container (Behat's `services` setting), so the suite's contexts get Magento services.
  */
 final class Magento2Extension implements Extension
 {
     public const CONFIG_KEY = 'bex_magento2';
 
     /**
-     * Id of the service container to use as the `services` setting of a suite, with an `@` in front
+     * Id of the service container the extension sets as the `services` setting of the suites that use Magento
      */
     public const SERVICE_CONTAINER_ID = 'bex_magento2.service_container';
 
@@ -96,7 +97,43 @@ final class Magento2Extension implements Extension
 
     public function process(ContainerBuilder $container): void
     {
-        // nothing to do here
+        $this->giveMagentoSuitesTheServiceContainer($container);
+    }
+
+    /**
+     * Sets the `services` setting of every suite that has a `magento` setting to this extension's container
+     *
+     * Behat keeps the configured suites in the suite.configurations parameter until it builds them, so they can still
+     * be changed here.
+     */
+    private function giveMagentoSuitesTheServiceContainer(ContainerBuilder $container): void
+    {
+        $suites = $container->getParameter('suite.configurations');
+        assert(is_array($suites));
+        $containerReference = '@' . self::SERVICE_CONTAINER_ID;
+
+        foreach ($suites as $name => $suite) {
+            if (!is_array($suite) || !is_array($suite['settings'] ?? null) || !array_key_exists('magento', $suite['settings'])) {
+                continue;
+            }
+
+            $services = $suite['settings']['services'] ?? null;
+            if ($services !== null && $services !== $containerReference) {
+                throw new SuiteConfigurationException(
+                    sprintf(
+                        'The "%s" suite uses Magento (it has a "magento" setting), so its services come from Magento: '
+                        . 'remove its "services" setting.',
+                        $name
+                    ),
+                    (string) $name
+                );
+            }
+
+            $suite['settings']['services'] = $containerReference;
+            $suites[$name] = $suite;
+        }
+
+        $container->setParameter('suite.configurations', $suites);
     }
 
     private function absolutePath(string $path, string $basePath): string

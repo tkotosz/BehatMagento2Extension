@@ -18,8 +18,7 @@ composer require --dev behat/behat bex/behat-magento2-extension
 
 ## Configuration
 
-Create a `behat.php` in the Magento root folder. It enables the extension and gives the suite the extension's service
-container:
+Create a `behat.php` in the Magento root folder. It enables the extension, and its suite uses Magento:
 
 ```php
 <?php
@@ -35,15 +34,15 @@ return (new Config())->withProfile(
         ->withExtension(new Extension(Magento2Extension::class))
         ->withSuite(new Suite('default', [
             'contexts' => [FeatureContext::class],
-            'services' => '@bex_magento2.service_container',
             'autowire' => true,
+            'magento' => [],
         ]))
 );
 ```
 
 With this configuration:
 
-- the extension starts Magento for the `default` suite, using `app/bootstrap.php`
+- the extension starts Magento for the `default` suite (it has a `magento` setting), using `app/bootstrap.php`
 - with `autowire`, Behat asks the extension for every class or interface argument of your contexts and steps
 
 ## A first scenario

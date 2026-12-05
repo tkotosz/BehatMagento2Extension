@@ -90,7 +90,7 @@ Feature: A fresh object manager for every scenario
               ->withExtension(new Extension(Magento2Extension::class))
               ->withSuite(new Suite('default', [
                   'contexts' => ['FeatureContext'],
-                  'services' => '@bex_magento2.service_container',
+                  'magento' => [],
                   'autowire' => true,
               ]))
       );

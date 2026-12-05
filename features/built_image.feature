@@ -52,7 +52,7 @@ Feature: Testing a built project, like a Docker image
               ->withExtension(new Extension(Magento2Extension::class, ['bootstrap' => '%compiled_magento_project%/app/bootstrap.php']))
               ->withSuite(new Suite('default', [
                   'contexts' => ['FeatureContext'],
-                  'services' => '@bex_magento2.service_container',
+                  'magento' => [],
                   'autowire' => true,
               ]))
       );
@@ -84,7 +84,6 @@ Feature: Testing a built project, like a Docker image
               ->withExtension(new Extension(Magento2Extension::class, ['bootstrap' => '%compiled_magento_project%/app/bootstrap.php']))
               ->withSuite(new Suite('default', [
                   'contexts' => ['FeatureContext'],
-                  'services' => '@bex_magento2.service_container',
                   'autowire' => true,
                   'magento' => ['area' => 'frontend', 'override_areas' => ['test']],
               ]))

@@ -33,7 +33,7 @@ composer require --dev bex/behat-magento2-extension
 Setup
 -----
 
-Enable the extension and set the suite's `services` to the extension's service container in your `behat.php`:
+Enable the extension in your `behat.php`, and give the suites that use Magento a `magento` setting:
 
 ```php
 <?php
@@ -49,8 +49,8 @@ return (new Config())->withProfile(
         ->withExtension(new Extension(Magento2Extension::class))
         ->withSuite(new Suite('default', [
             'contexts' => [FeatureContext::class],
-            'services' => '@bex_magento2.service_container',
             'autowire' => true,
+            'magento' => [],
         ]))
 );
 ```

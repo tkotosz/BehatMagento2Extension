@@ -59,7 +59,7 @@ Feature: Configuring the extension
               ->withExtension(new Extension(Magento2Extension::class, ['bootstrap' => '%paths.base%/app/../app/bootstrap.php']))
               ->withSuite(new Suite('default', [
                   'contexts' => ['FeatureContext'],
-                  'services' => '@bex_magento2.service_container',
+                  'magento' => [],
                   'autowire' => true,
               ]))
       );
@@ -83,7 +83,7 @@ Feature: Configuring the extension
               ->withExtension(new Extension(Magento2Extension::class, ['bootstrap' => 'magento/app/bootstrap.php']))
               ->withSuite(new Suite('default', [
                   'contexts' => ['FeatureContext'],
-                  'services' => '@bex_magento2.service_container',
+                  'magento' => [],
               ]))
       );
       """
@@ -111,7 +111,7 @@ Feature: Configuring the extension
     When I run Behat
     Then it should pass with "1 scenario (1 passed)"
 
-  Scenario: A suite with Magento settings that does not use Magento's services
+  Scenario: A suite that uses Magento cannot have its own service container
     Given I have the configuration:
       """
       <?php
@@ -127,12 +127,13 @@ Feature: Configuring the extension
               ->withExtension(new Extension(Magento2Extension::class))
               ->withSuite(new Suite('default', [
                   'contexts' => ['FeatureContext'],
+                  'services' => ['SomeHelper' => null],
                   'magento' => ['area' => 'frontend'],
               ]))
       );
       """
     When I run Behat
-    Then it should fail with 'The "default" suite has a "magento" setting, but does not use Magento: set its "services" setting to "@bex_magento2.service_container".'
+    Then it should fail with 'The "default" suite uses Magento (it has a "magento" setting), so its services come from Magento: remove its "services" setting.'
 
   Scenario Outline: Invalid Magento settings
     Given I have the configuration:
@@ -150,7 +151,6 @@ Feature: Configuring the extension
               ->withExtension(new Extension(Magento2Extension::class))
               ->withSuite(new Suite('default', [
                   'contexts' => ['FeatureContext'],
-                  'services' => '@bex_magento2.service_container',
                   'magento' => <settings>,
               ]))
       );

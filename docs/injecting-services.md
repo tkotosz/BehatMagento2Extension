@@ -1,6 +1,6 @@
 # Injecting services
 
-The extension's service container uses class and interface names as service ids. Magento's object manager creates the
+Suites that use Magento get the extension's service container. It uses class and interface names as service ids. Magento's object manager creates the
 services, so they follow the DI configuration of the suite's area and override areas: preferences, constructor
 arguments, virtual types and plugins.
 
@@ -22,7 +22,7 @@ With `'autowire' => true`, Behat fills in the constructor. Without it, list the 
 `@` in front:
 
 ```php
-(new Suite('default', ['services' => '@bex_magento2.service_container']))
+(new Suite('default', ['magento' => []]))
     ->addContext(FeatureContext::class, ['@Magento\Catalog\Api\ProductRepositoryInterface'])
 ```
 

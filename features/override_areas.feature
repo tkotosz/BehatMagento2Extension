@@ -118,7 +118,6 @@ Feature: Replacing services with override areas
               ->withExtension(new Extension(Magento2Extension::class))
               ->withSuite(new Suite('default', [
                   'contexts' => ['FeatureContext'],
-                  'services' => '@bex_magento2.service_container',
                   'autowire' => true,
                   'magento' => ['override_areas' => ['test']],
               ]))
@@ -323,7 +322,6 @@ Feature: Replacing services with override areas
               ->withExtension(new Extension(Magento2Extension::class))
               ->withSuite(new Suite('default', [
                   'contexts' => ['FeatureContext'],
-                  'services' => '@bex_magento2.service_container',
                   'autowire' => true,
                   'magento' => ['override_areas' => ['test', 'test_out_of_stock']],
               ]))
@@ -373,7 +371,6 @@ Feature: Replacing services with override areas
               ->withExtension(new Extension(Magento2Extension::class))
               ->withSuite(new Suite('default', [
                   'contexts' => ['FeatureContext'],
-                  'services' => '@bex_magento2.service_container',
                   'autowire' => true,
                   'magento' => ['area' => 'frontend', 'override_areas' => ['test']],
               ]))

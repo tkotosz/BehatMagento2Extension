@@ -9,7 +9,7 @@ use Psr\Container\ContainerInterface;
 use Throwable;
 
 /**
- * The service container a suite gets with `'services' => '@bex_magento2.service_container'`
+ * The service container of the suites that use Magento (the extension sets it as their `services` setting)
  *
  * Service ids are class and interface names. Magento's object manager of the running scenario creates the services,
  * so they follow the DI configuration of the suite's areas, and one scenario always gets the same instance of a

@@ -7,13 +7,11 @@ namespace Bex\Behat\Magento2Extension\Listener;
 use Behat\Behat\EventDispatcher\Event\ExampleTested;
 use Behat\Behat\EventDispatcher\Event\ScenarioTested;
 use Behat\Testwork\EventDispatcher\Event\SuiteTested;
-use Behat\Testwork\Suite\Exception\SuiteConfigurationException;
 use Behat\Testwork\Suite\Suite;
 use Bex\Behat\Magento2Extension\Magento\AreaSettings;
 use Bex\Behat\Magento2Extension\Magento\DiConfiguration;
 use Bex\Behat\Magento2Extension\Magento\ObjectManagerBuilder;
 use Bex\Behat\Magento2Extension\Magento\ObjectManagerHolder;
-use Bex\Behat\Magento2Extension\ServiceContainer\Magento2Extension;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
@@ -74,20 +72,6 @@ final class ObjectManagerLifecycle implements EventSubscriberInterface
 
     private function usesMagento(Suite $suite): bool
     {
-        $containerReference = '@' . Magento2Extension::SERVICE_CONTAINER_ID;
-        $usesContainer = $suite->hasSetting('services') && $suite->getSetting('services') === $containerReference;
-
-        if (!$usesContainer && $suite->hasSetting('magento')) {
-            throw new SuiteConfigurationException(
-                sprintf(
-                    'The "%s" suite has a "magento" setting, but does not use Magento: set its "services" setting to "%s".',
-                    $suite->getName(),
-                    $containerReference
-                ),
-                $suite->getName()
-            );
-        }
-
-        return $usesContainer;
+        return $suite->hasSetting('magento');
     }
 }
