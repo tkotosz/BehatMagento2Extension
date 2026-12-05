@@ -25,26 +25,21 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # every Magento line Adobe still supports, on the PHP versions Adobe supports it on
+        # every Magento line Adobe still supports, on the PHP versions Adobe supports it on. One entry per line: the
+        # weekly "New versions" workflow (.github/find-new-versions) reads them and adds new Magento and PHP versions.
         include:
-          - magento: '2.4.7'
-            php: '8.2'
-          - magento: '2.4.7'
-            php: '8.3'
-          - magento: '2.4.8'
-            php: '8.3'
-          - magento: '2.4.8'
-            php: '8.4'
-          - magento: '2.4.9'
-            php: '8.5'
-          # the lowest Behat version composer.json allows
-          - magento: '2.4.9'
-            php: '8.5'
-            behat: '4.0.0'
+          - { magento: '2.4.7', php: '8.2' }
+          - { magento: '2.4.7', php: '8.3' }
+          - { magento: '2.4.8', php: '8.3' }
+          - { magento: '2.4.8', php: '8.4' }
+          - { magento: '2.4.9', php: '8.5' }
+          # the lowest Behat version composer.json allows (the others test the newest one it allows)
+          - { magento: '2.4.9', php: '8.5', behat: '4.0.0' }
     env:
       # the latest patch release of the line
       MAGENTO_VERSION: ${{ matrix.magento }}.*
-      BEHAT_VERSION: ${{ matrix.behat || '^4.0' }}
+      # empty: the newest Behat composer.json allows
+      BEHAT_VERSION: ${{ matrix.behat }}
       COMPOSER_CACHE_DIR: ${{ github.workspace }}/build/composer-cache
     steps:
       - uses: actions/checkout@v7

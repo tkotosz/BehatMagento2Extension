@@ -1,0 +1,74 @@
+name: New versions
+
+# Weekly check for new Magento, PHP and Behat versions (see .github/find-new-versions). When there are new ones, it opens
+# a pull request that adds them to CI and runs CI on it. Older versions are never removed here: that's decided in the
+# pull request.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 2 * * 1'
+
+permissions:
+  contents: write
+  pull-requests: write
+  # to start CI on the pull request: a pull request opened with the workflow's token doesn't start it by itself
+  actions: write
+
+env:
+  BRANCH: new-versions
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  new-versions:
+    name: New versions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+
+      - name: Find new versions
+        id: find
+        run: |
+          .github/find-new-versions > "$RUNNER_TEMP/new-versions.md"
+          cat "$RUNNER_TEMP/new-versions.md"
+          if [ -s "$RUNNER_TEMP/new-versions.md" ]; then echo "found=true" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Commit them to the new-versions branch
+        id: commit
+        if: steps.find.outputs.found == 'true'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898299+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$BRANCH"
+          git commit --all --quiet --message 'CI: test new Magento, PHP or Behat versions' \
+            --message "$(cat "$RUNNER_TEMP/new-versions.md")"
+          # the same changes as the branch already has: nothing to update (CI already ran on them)
+          if git fetch --quiet origin "$BRANCH" && git diff --quiet FETCH_HEAD HEAD; then
+            echo 'The new-versions branch already has these changes'
+            exit 0
+          fi
+          git push --force origin "$BRANCH"
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Open or update the pull request, and run CI on it
+        if: steps.commit.outputs.pushed == 'true'
+        run: |
+          {
+            echo 'New versions were released since CI was last updated, so this adds them:'
+            echo
+            cat "$RUNNER_TEMP/new-versions.md"
+            echo
+            echo 'Nothing was removed: if a Magento line is no longer supported, remove it here before merging.'
+          } > "$RUNNER_TEMP/body.md"
+          title='CI: test new Magento, PHP or Behat versions'
+          if [ "$(gh pr list --head "$BRANCH" --state open --json number --jq length)" = 0 ]; then
+            gh pr create --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr edit "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          fi
+          gh workflow run ci.yml --ref "$BRANCH"

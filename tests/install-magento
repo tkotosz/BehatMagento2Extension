@@ -12,7 +12,7 @@
 #                           the tests use that to check that the extension reads the di.xml files, not the compiled DI.
 #
 # The Magento version comes from MAGENTO_VERSION (default 2.4.9), as a version or a constraint like 2.4.7.*, and the
-# Behat version from BEHAT_VERSION (default ^4.0, the newest Behat 4; CI also tests the lowest one, 4.0.0).
+# Behat version from BEHAT_VERSION (default: the newest one composer.json allows; CI also tests the lowest one).
 # Magento's packages come from the Mage-OS mirror (https://mirror.mage-os.org/), which needs no access keys.
 # A project that already exists for the same version is kept.
 #
@@ -25,11 +25,11 @@ set -euo pipefail
 export COMPOSER_NO_BLOCKING=1
 
 MAGENTO_VERSION="${MAGENTO_VERSION:-2.4.9}"
-BEHAT_VERSION="${BEHAT_VERSION:-^4.0}"
+REPOSITORY_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+BEHAT_VERSION="${BEHAT_VERSION:-$(php -r 'echo json_decode(file_get_contents($argv[1]), true)["require"]["behat/behat"];' "$REPOSITORY_ROOT/composer.json")}"
 # what build/ was made for: a project made for other versions is replaced
 VERSIONS="Magento $MAGENTO_VERSION, Behat $BEHAT_VERSION"
 MIRROR="https://mirror.mage-os.org/"
-REPOSITORY_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD_DIR="$REPOSITORY_ROOT/build"
 PROJECT="$BUILD_DIR/magento"
 COMPILED_PROJECT="$BUILD_DIR/magento-compiled"

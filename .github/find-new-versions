@@ -1,0 +1,288 @@
+#!/usr/bin/env php
+<?php
+/**
+ * Adds new Magento, PHP and Behat versions to what CI tests
+ *
+ * Compares the test matrix in .github/workflows/ci.yml and the Behat constraint in composer.json with the releases on
+ * the Mage-OS mirror and on Packagist, and adds what's new:
+ * - a new Magento line (like 2.4.10): a matrix entry with the newest PHP version its latest release allows
+ * - a newer PHP version that the latest release of a tested Magento line allows: a matrix entry for it
+ * - a new major Behat version: composer.json allows it too (the tests use the newest Behat that composer.json allows)
+ *
+ * It never removes anything. It prints what it added, one Markdown list item per line, and nothing when there's nothing
+ * new. Used by the weekly "New versions" workflow, which opens a pull request with the changes.
+ *
+ * Usage: .github/find-new-versions [repository folder, default: the one this script is in]
+ */
+
+declare(strict_types=1);
+
+const MAGENTO_RELEASES = 'https://mirror.mage-os.org/p2/magento/product-community-edition.json';
+const BEHAT_RELEASES = 'https://repo.packagist.org/p2/behat/behat.json';
+
+/**
+ * A matrix entry of ci.yml, written on one line: - { magento: '2.4.9', php: '8.5' }, optionally with a behat key
+ */
+const MATRIX_ENTRY = "/^(?<indent> *)- \\{ magento: '(?<magento>[\\d.]+)', php: '(?<php>[\\d.]+)'(?:, behat: '(?<behat>[^']+)')? \\}$/";
+
+/**
+ * The Behat constraint in composer.json, like "behat/behat": "^4.0"
+ */
+const BEHAT_CONSTRAINT = '/"behat\/behat": "(?<constraint>[^"]+)"/';
+
+function main(string $repository): void
+{
+    $ciFile = $repository . '/.github/workflows/ci.yml';
+    $composerFile = $repository . '/composer.json';
+
+    $ci = file_get_contents($ciFile);
+    $composer = file_get_contents($composerFile);
+    if ($ci === false || $composer === false) {
+        fail("Can't read $ciFile or $composerFile");
+    }
+
+    $added = [];
+
+    foreach (newMagentoAndPhpVersions(testedVersions($ci), magentoReleases()) as [$magento, $php, $reason]) {
+        $ci = addMatrixEntry($ci, $magento, $php);
+        $added[] = "- Magento $magento on PHP $php ($reason)";
+    }
+
+    $behatMajor = newBehatMajor($composer, behatReleases());
+    if ($behatMajor !== null) {
+        $composer = allowBehatMajor($composer, $behatMajor);
+        $added[] = "- Behat $behatMajor (a new major version: composer.json now allows it, so the tests use it)";
+    }
+
+    if ($added === []) {
+        return;
+    }
+
+    file_put_contents($ciFile, $ci);
+    file_put_contents($composerFile, $composer);
+    echo implode("\n", $added), "\n";
+}
+
+/**
+ * The newest PHP version CI tests each Magento line on (entries with a Behat version of their own don't count)
+ *
+ * @return array<string, string> PHP version by Magento line
+ */
+function testedVersions(string $ci): array
+{
+    $tested = [];
+
+    foreach (explode("\n", $ci) as $line) {
+        if (preg_match(MATRIX_ENTRY, $line, $entry) !== 1 || ($entry['behat'] ?? '') !== '') {
+            continue;
+        }
+
+        if (!isset($tested[$entry['magento']]) || version_compare($entry['php'], $tested[$entry['magento']], '>')) {
+            $tested[$entry['magento']] = $entry['php'];
+        }
+    }
+
+    if ($tested === []) {
+        fail('No matrix entries found in ci.yml: they have to be written on one line each, like '
+            . "- { magento: '2.4.9', php: '8.5' }");
+    }
+
+    return $tested;
+}
+
+/**
+ * @param array<string, string> $tested PHP version by Magento line
+ * @param array<string, list<string>> $releases PHP versions the latest release of each Magento line allows
+ * @return list<array{string, string, string}> Magento line, PHP version and why it's new
+ */
+function newMagentoAndPhpVersions(array $tested, array $releases): array
+{
+    $new = [];
+    $newestTestedLine = array_reduce(
+        array_keys($tested),
+        static fn (?string $newest, string $line): string => $newest === null || version_compare($line, $newest, '>') ? $line : $newest
+    );
+
+    foreach ($releases as $line => $phpVersions) {
+        $newestPhp = end($phpVersions);
+
+        if (version_compare($line, $newestTestedLine, '>')) {
+            $new[] = [$line, $newestPhp, 'a new Magento line'];
+        } elseif (isset($tested[$line]) && version_compare($newestPhp, $tested[$line], '>')) {
+            $new[] = [$line, $newestPhp, "its latest release now allows PHP $newestPhp"];
+        }
+    }
+
+    return $new;
+}
+
+/**
+ * Adds a matrix entry after the last entry with an older Magento line, or the same line on an older PHP version
+ */
+function addMatrixEntry(string $ci, string $magento, string $php): string
+{
+    $lines = explode("\n", $ci);
+    $insertAfter = null;
+    $indent = '';
+
+    foreach ($lines as $number => $line) {
+        if (preg_match(MATRIX_ENTRY, $line, $entry) !== 1) {
+            continue;
+        }
+
+        $indent = $entry['indent'];
+        $olderLine = version_compare($entry['magento'], $magento, '<');
+        $sameLineOlderPhp = $entry['magento'] === $magento && version_compare($entry['php'], $php, '<');
+        if ($olderLine || $sameLineOlderPhp) {
+            $insertAfter = $number;
+        }
+    }
+
+    if ($insertAfter === null) {
+        fail("Can't find where to add Magento $magento on PHP $php in ci.yml");
+    }
+
+    array_splice($lines, $insertAfter + 1, 0, ["$indent- { magento: '$magento', php: '$php' }"]);
+
+    return implode("\n", $lines);
+}
+
+/**
+ * The newest major Behat version, when composer.json doesn't allow it yet
+ *
+ * @param list<string> $releases
+ */
+function newBehatMajor(string $composer, array $releases): ?string
+{
+    if (preg_match(BEHAT_CONSTRAINT, $composer, $match) !== 1) {
+        fail('No behat/behat requirement found in composer.json');
+    }
+
+    preg_match_all('/\^(\d+)\./', $match['constraint'], $allowed);
+    $newest = (string) max(array_map(static fn (string $version): int => (int) explode('.', $version)[0], $releases));
+
+    return in_array($newest, $allowed[1], true) ? null : $newest;
+}
+
+function allowBehatMajor(string $composer, string $major): string
+{
+    return preg_replace_callback(
+        BEHAT_CONSTRAINT,
+        static fn (array $match): string => sprintf('"behat/behat": "%s || ^%s.0"', $match['constraint'], $major),
+        $composer
+    ) ?? fail("Can't change the behat/behat requirement in composer.json");
+}
+
+/**
+ * The PHP versions the latest release of each Magento line allows, oldest line first
+ *
+ * @return array<string, list<string>>
+ */
+function magentoReleases(): array
+{
+    $latest = [];
+
+    foreach (packageVersions(MAGENTO_RELEASES, 'magento/product-community-edition') as $release) {
+        // stable releases only: 2.4.9 or 2.4.9-p1, not 2.4.9-beta1
+        if (preg_match('/^(?<line>\d+\.\d+\.\d+)(-p\d+)?$/', $release['version'], $version) !== 1) {
+            continue;
+        }
+
+        $line = $version['line'];
+        if (!isset($latest[$line]) || version_compare($release['version'], $latest[$line]['version'], '>')) {
+            $latest[$line] = $release;
+        }
+    }
+
+    uksort($latest, 'version_compare');
+
+    return array_map(static fn (array $release): array => phpVersions($release), $latest);
+}
+
+/**
+ * The PHP versions a Magento release allows. Magento lists them one by one, like ~8.3.0||~8.4.0||~8.5.0.
+ *
+ * @param array<string, mixed> $release
+ * @return list<string>
+ */
+function phpVersions(array $release): array
+{
+    $constraint = $release['require']['php'] ?? '';
+
+    if (preg_match('/^~\d+\.\d+\.0(\s*\|\|\s*~\d+\.\d+\.0)*$/', $constraint) !== 1) {
+        fail(sprintf(
+            'Magento %s allows PHP "%s", which is not a list like ~8.3.0||~8.4.0: update this script',
+            $release['version'],
+            $constraint
+        ));
+    }
+
+    preg_match_all('/~(\d+\.\d+)\.0/', $constraint, $versions);
+    usort($versions[1], 'version_compare');
+
+    return $versions[1];
+}
+
+/**
+ * The stable releases of Behat, like 4.1.1
+ *
+ * @return list<string>
+ */
+function behatReleases(): array
+{
+    $releases = [];
+
+    foreach (packageVersions(BEHAT_RELEASES, 'behat/behat') as $release) {
+        if (preg_match('/^v?(\d+\.\d+\.\d+)$/', $release['version'], $version) === 1) {
+            $releases[] = $version[1];
+        }
+    }
+
+    return $releases;
+}
+
+/**
+ * The releases of a package from a Composer repository (the p2 format)
+ *
+ * The p2 format leaves out what didn't change since the previous release in the list (it's "minified"): each release
+ * here has all its fields again.
+ *
+ * @return list<array<string, mixed>>
+ */
+function packageVersions(string $url, string $package): array
+{
+    $json = file_get_contents($url);
+    if ($json === false) {
+        fail("Can't download $url");
+    }
+
+    $data = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+    $releases = [];
+    $previous = [];
+
+    foreach ($data['packages'][$package] ?? [] as $release) {
+        if (($data['minified'] ?? null) === 'composer/2.0') {
+            $release = array_filter(
+                array_replace($previous, $release),
+                static fn (mixed $value): bool => $value !== '__unset'
+            );
+            $previous = $release;
+        }
+
+        $releases[] = $release;
+    }
+
+    if ($releases === []) {
+        fail("No releases of $package found at $url");
+    }
+
+    return $releases;
+}
+
+function fail(string $message): never
+{
+    fwrite(STDERR, $message . "\n");
+    exit(1);
+}
+
+main($argv[1] ?? dirname(__DIR__));
