@@ -62,8 +62,8 @@ install_project() {
     composer require --dev --no-interaction --no-progress --update-with-all-dependencies \
         behat/behat:^4.0 bex/behat-magento2-extension:3.0.x-dev
 
-    # Mink, for the scenarios about Mink (tagged @mink). Its Behat 4 extension needs PHP 8.3 or newer: where it can't be
-    # installed, those scenarios are skipped (see behat.php)
+    # Mink, for the scenarios about Mink (tagged @mink). Its Behat 4 extension (friends-of-behat/mink-extension 3) needs
+    # Symfony 7.4 or newer, so not with Magento 2.4.7 (Symfony 6.4): there, those scenarios are skipped (see behat.php)
     if ! composer require --dev --no-interaction --no-progress --update-with-all-dependencies \
         friends-of-behat/mink-extension:^3.0 behat/mink-browserkit-driver symfony/http-client \
         friends-of-behat/page-object-extension:^0.4; then

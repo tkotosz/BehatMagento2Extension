@@ -116,6 +116,9 @@ Mink drivers, belong to Behat: Magento's object manager doesn't create them, and
 
 ### Mink's session
 
+Behat 4's MinkExtension (`friends-of-behat/mink-extension` 3) needs Symfony 7.4 or newer, so Magento 2.4.8 or newer:
+Magento 2.4.7 uses Symfony 6.4.
+
 With Behat's [MinkExtension](https://github.com/FriendsOfBehat/MinkExtension), `Behat\Mink\Session` can be injected
 too: the default Mink session of the scenario. Mink picks it only after the contexts are created (for example for
 `@javascript` or `@mink:<session>` scenarios), so you get a proxy that asks Mink for the session the first time you use

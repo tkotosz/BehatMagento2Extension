@@ -7,7 +7,7 @@ use Behat\Config\Suite;
 
 $suite = (new Suite('default'))->withContexts(FeatureContext::class);
 
-// The @mink scenarios need Mink in build/magento, which tests/install-magento can't install on every PHP version
+// The @mink scenarios need Mink in build/magento, which tests/install-magento can't install with every Magento version
 if (!is_dir(__DIR__ . '/build/magento/vendor/friends-of-behat/mink-extension')) {
     $suite->withFilter(new TagFilter('~@mink'));
 }
