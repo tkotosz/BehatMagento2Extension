@@ -100,15 +100,17 @@ Magento services, into contexts, steps, transformations and the classes Magento 
   first time you use it. Don't keep the session beyond the scenario.
 
 ```php
+use Behat\Mink\Session;
+
 class ProductPage
 {
-    public function __construct(private readonly Session $session, private readonly ProductRepositoryInterface $products)
+    public function __construct(private readonly Session $session)
     {
     }
 
-    public function open(string $sku): void
+    public function shownPrice(): string
     {
-        $this->session->visit('/catalog/product/view/id/' . $this->products->get($sku)->getId());
+        return $this->session->getPage()->find('css', '.product-info-main .price')?->getText() ?? '';
     }
 }
 ```
