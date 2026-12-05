@@ -1,0 +1,126 @@
+# Testing a GraphQL API
+
+For a headless shop, scenarios can test the GraphQL API the storefront uses: set up data with Magento's services, send
+GraphQL requests over HTTP to the running Magento, and check the response (and, where it matters, the data again
+through the services).
+
+Most scenarios are still better off calling the services directly: they are faster and can use test doubles. A few
+GraphQL scenarios per important flow check what only the API has: the schema, the resolvers, customer tokens, error
+messages, and the DI configuration of the `graphql` area.
+
+## A GraphQL client
+
+Magento requires Guzzle (`guzzlehttp/guzzle`), so every Magento project has it. A small helper class in
+`features/bootstrap` sends the requests; the object manager creates it, like any other helper class (see
+[Helper classes](injecting-services.md#helper-classes)):
+
+```php
+namespace Acme\Test;
+
+use GuzzleHttp\Client;
+use Magento\Store\Model\StoreManagerInterface;
+
+class GraphQlClient
+{
+    public function __construct(
+        private readonly Client $http,
+        private readonly StoreManagerInterface $storeManager,
+    ) {
+    }
+
+    /**
+     * @param array<string, mixed> $variables
+     * @return array<string, mixed> the decoded response, with its data and errors
+     */
+    public function query(string $query, array $variables = [], ?string $customerToken = null): array
+    {
+        $response = $this->http->post($this->storeManager->getStore()->getBaseUrl() . 'graphql', [
+            'json' => ['query' => $query, 'variables' => $variables],
+            'headers' => $customerToken !== null ? ['Authorization' => 'Bearer ' . $customerToken] : [],
+        ]);
+
+        return json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
+    }
+}
+```
+
+The URL comes from the store's base URL in Magento's configuration, so the same suite works on every environment that
+has a web server running Magento.
+
+## A scenario
+
+```gherkin
+Scenario: A customer signs in and sees their account
+  Given there is a customer "jane@example.com" with the password "Secret-123456"
+  When I sign in as "jane@example.com" with the password "Secret-123456"
+  Then my account shows the email "jane@example.com"
+```
+
+```php
+use Acme\Test\GraphQlClient;
+use Behat\Behat\Context\Context;
+use Behat\Step\Given;
+use Behat\Step\Then;
+use Behat\Step\When;
+use Magento\Customer\Api\AccountManagementInterface;
+use Magento\Customer\Api\Data\CustomerInterfaceFactory;
+
+class CustomerContext implements Context
+{
+    private ?string $token = null;
+
+    public function __construct(
+        private readonly GraphQlClient $graphQl,
+        private readonly AccountManagementInterface $accountManagement,
+        private readonly CustomerInterfaceFactory $customerFactory,
+    ) {
+    }
+
+    #[Given('there is a customer :email with the password :password')]
+    public function thereIsACustomer(string $email, string $password): void
+    {
+        $customer = $this->customerFactory->create()
+            ->setEmail($email)
+            ->setFirstname('Jane')
+            ->setLastname('Doe');
+
+        $this->accountManagement->createAccount($customer, $password);
+    }
+
+    #[When('I sign in as :email with the password :password')]
+    public function iSignIn(string $email, string $password): void
+    {
+        $response = $this->graphQl->query(
+            'mutation ($email: String!, $password: String!) {
+                generateCustomerToken(email: $email, password: $password) { token }
+            }',
+            ['email' => $email, 'password' => $password]
+        );
+
+        $this->token = $response['data']['generateCustomerToken']['token']
+            ?? throw new RuntimeException(json_encode($response['errors'] ?? $response));
+    }
+
+    #[Then('my account shows the email :email')]
+    public function myAccountShowsTheEmail(string $email): void
+    {
+        $response = $this->graphQl->query('{ customer { email } }', [], $this->token);
+
+        if (($response['data']['customer']['email'] ?? null) !== $email) {
+            throw new RuntimeException(json_encode($response));
+        }
+    }
+}
+```
+
+## What to keep in mind
+
+- **The request runs in the web server's PHP process**, not in the test process. The suite's test DI files and test
+  doubles don't apply to it. Use harmless real services there instead, like a mail catcher (for example Mailpit) and
+  your payment provider's sandbox.
+- **The data is real.** Steps and requests use the same database. Make the data of each scenario unique (like an email
+  with a random part), or remove it after the scenario (deleting needs Magento's secure area, see
+  [Deleting data, and the logged-in admin](areas-and-test-doubles.md#deleting-data-and-the-logged-in-admin)).
+- **GraphQL errors come with status 200.** Check the response's `errors`, as the steps above do.
+- **A remote environment** (like staging) works the same way for smoke tests, but its data isn't yours and nothing
+  there can be replaced: keep those scenarios few, and in their own suite.

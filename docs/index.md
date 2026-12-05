@@ -18,6 +18,7 @@ quick-start
 configuration
 injecting-services
 areas-and-test-doubles
+graphql-api
 isolation
 built-projects
 upgrading

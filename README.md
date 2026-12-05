@@ -66,6 +66,7 @@ The documentation is at **https://behat-magento-2-extension.readthedocs.io/**:
 - [Configuration](https://behat-magento-2-extension.readthedocs.io/en/latest/configuration.html)
 - [Injecting services](https://behat-magento-2-extension.readthedocs.io/en/latest/injecting-services.html)
 - [Areas and test doubles](https://behat-magento-2-extension.readthedocs.io/en/latest/areas-and-test-doubles.html)
+- [Testing a GraphQL API](https://behat-magento-2-extension.readthedocs.io/en/latest/graphql-api.html)
 - [Isolation](https://behat-magento-2-extension.readthedocs.io/en/latest/isolation.html)
 - [Built projects and CI](https://behat-magento-2-extension.readthedocs.io/en/latest/built-projects.html)
 - [Upgrading to 3.0](https://behat-magento-2-extension.readthedocs.io/en/latest/upgrading.html)

@@ -234,6 +234,59 @@ Feature: Injecting Magento services into contexts
     When I run Behat
     Then it should pass with "1 scenario (1 passed)"
 
+  Scenario: Injecting a helper class with an HTTP client from a Composer package
+    # like the GraphQL client of the docs: Magento creates Guzzle's client, which no DI configuration mentions
+    Given the Magento module "Magento_Store" is enabled
+    And I have the context file "GraphQlClient.php":
+      """
+      <?php
+
+      use GuzzleHttp\Client;
+      use Magento\Store\Model\StoreManagerInterface;
+
+      class GraphQlClient
+      {
+          public function __construct(
+              public readonly Client $http,
+              public readonly StoreManagerInterface $storeManager,
+          ) {
+          }
+      }
+      """
+    And I have the context:
+      """
+      <?php
+
+      use Behat\Behat\Context\Context;
+      use Behat\Step\Then;
+      use GuzzleHttp\Client;
+      use Magento\Store\Model\StoreManagerInterface;
+
+      class FeatureContext implements Context
+      {
+          public function __construct(private readonly GraphQlClient $graphQl)
+          {
+          }
+
+          #[Then('the GraphQL client is set up')]
+          public function theGraphQlClientIsSetUp(): void
+          {
+              if (!$this->graphQl->http instanceof Client || !$this->graphQl->storeManager instanceof StoreManagerInterface) {
+                  throw new RuntimeException('The GraphQL client is not set up');
+              }
+          }
+      }
+      """
+    And I have the feature:
+      """
+      Feature: GraphQL client
+
+        Scenario: Client
+          Then the GraphQL client is set up
+      """
+    When I run Behat
+    Then it should pass with "1 scenario (1 passed)"
+
   Scenario: Injecting a factory that Magento generates
     Given I have the context:
       """
