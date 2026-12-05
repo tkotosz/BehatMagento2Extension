@@ -67,11 +67,16 @@ install_project() {
         "behat/behat:$BEHAT_VERSION" bex/behat-magento2-extension:3.0.x-dev
 
     # Mink, for the scenarios about Mink (tagged @mink). Its Behat 4 extension (friends-of-behat/mink-extension 3) needs
-    # Symfony 7.4 or newer, so not with Magento 2.4.7 (Symfony 6.4): there, those scenarios are skipped (see behat.php)
-    if ! composer require --dev --no-interaction --no-progress --update-with-all-dependencies \
-        friends-of-behat/mink-extension:^3.0 behat/mink-browserkit-driver symfony/http-client \
-        friends-of-behat/page-object-extension:^0.4; then
-        echo "Mink could not be installed: the @mink scenarios will be skipped"
+    # PHP 8.3 and Symfony 7.4 or newer, so not with Magento 2.4.7 (Symfony 6.4): there, those scenarios are skipped (see
+    # behat.php). A dry run checks first, quietly, so where it can't be installed there's no error output
+    local mink_packages=(friends-of-behat/mink-extension:^3.0 behat/mink-browserkit-driver symfony/http-client
+        friends-of-behat/page-object-extension:^0.4)
+    if composer require --dev --dry-run --no-interaction --no-progress --update-with-all-dependencies \
+        "${mink_packages[@]}" >/dev/null 2>&1; then
+        composer require --dev --no-interaction --no-progress --update-with-all-dependencies "${mink_packages[@]}"
+    else
+        echo "Mink can't be installed with this Magento and PHP version (it needs PHP 8.3 and Symfony 7.4 or newer):"
+        echo "the @mink scenarios will be skipped"
     fi
 
     echo "$VERSIONS" > .magento-version

@@ -65,8 +65,8 @@ jobs:
         with:
           path: build/composer-cache
           # saved again only when the dependencies can change; the weekly run picks up new releases through restore-keys
-          key: composer-magento-${{ matrix.magento }}-php-${{ matrix.php }}-${{ hashFiles('composer.json', 'tests/install-magento') }}
-          restore-keys: composer-magento-${{ matrix.magento }}-php-${{ matrix.php }}-
+          key: composer-magento-${{ matrix.magento }}-php-${{ matrix.php }}-behat-${{ matrix.behat || 'latest' }}-${{ hashFiles('composer.json', 'tests/install-magento') }}
+          restore-keys: composer-magento-${{ matrix.magento }}-php-${{ matrix.php }}-behat-${{ matrix.behat || 'latest' }}-
 
       - name: Install dependencies
         run: composer update --no-interaction --no-progress
