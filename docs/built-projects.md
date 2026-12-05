@@ -63,9 +63,10 @@ Deleting the cache folder is always safe: the next run makes a new one.
 
 ### Magento's logs
 
-Magento's log files of the test runs (`system.log`, `exception.log`, `debug.log`, and the ones of log handlers built on
-Magento's `Magento\Framework\Logger\Handler\Base`) are in the cache folder too, in `var/log`, not in the project's
-`var/log`. So you don't have to look for them: when Magento wrote to its logs during a run, Behat ends with where they
+Magento's log files of the test runs are in the cache folder too, in `var/log`, not in the project's `var/log`. That
+covers Magento's own (`system.log`, `exception.log`, `debug.log`) and your modules' log files built on Magento's
+`Magento\Framework\Logger\Handler\Base`, the usual way: a handler class extending it, or a virtual type of it in
+`di.xml` with a `fileName` argument. So you don't have to look for them: when Magento wrote to its logs during a run, Behat ends with where they
 are:
 
 ```text
@@ -73,7 +74,8 @@ Magento wrote to its logs during this run:
   /tmp/behat-magento2-extension/1919cd6e…/70607cdc…/var/log/system.log
 ```
 
-Log handlers that aren't built on Magento's base class write wherever they are configured to.
+Log handlers that aren't built on Magento's base class, like a Monolog `StreamHandler` given a path of its own, write
+wherever they are configured to: often the project's `var/log`.
 
 Delete it after changing the constructor of a class whose factory, proxy or interceptor is already in there: like
 Magento's developer mode, the extension doesn't regenerate an existing class.

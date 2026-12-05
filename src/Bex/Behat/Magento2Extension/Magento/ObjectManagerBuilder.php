@@ -100,9 +100,10 @@ final class ObjectManagerBuilder
                 ],
             ],
             // Magento's log files (system.log, exception.log, debug.log, and the ones of handlers built on the same
-            // base class) are <filePath>/var/log/<name>.log; without filePath they go to the project's var/log
+            // base class) are <filePath><fileName>; without filePath they go to the project's var/log. The trailing
+            // slash is needed: Magento strips the leading slash of a fileName given as an argument (in di.xml)
             LogHandler::class => [
-                'arguments' => ['filePath' => $this->cacheFolder()->path()],
+                'arguments' => ['filePath' => $this->cacheFolder()->path() . '/'],
             ],
         ]);
 

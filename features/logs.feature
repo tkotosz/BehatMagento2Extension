@@ -74,3 +74,95 @@ Feature: Magento's logs
     When I run Behat
     Then it should pass with "1 scenario (1 passed)"
     And I should not see the message "Magento wrote to its logs"
+
+  Scenario Outline: Custom log files of modules, built on Magento's log handler
+    Given the "Acme_Shop" module has the DI configuration:
+      """
+      <?xml version="1.0"?>
+      <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+          <virtualType name="Acme\Shop\Logger\VirtualHandler" type="Magento\Framework\Logger\Handler\Base">
+              <arguments>
+                  <argument name="fileName" xsi:type="string">/var/log/acme_virtual.log</argument>
+              </arguments>
+          </virtualType>
+          <virtualType name="Acme\Shop\Logger\Logger" type="Magento\Framework\Logger\Monolog">
+              <arguments>
+                  <argument name="name" xsi:type="string">acme</argument>
+                  <argument name="handlers" xsi:type="array">
+                      <item name="file" xsi:type="object"><handler></item>
+                  </argument>
+              </arguments>
+          </virtualType>
+          <type name="Acme\Shop\Service\Warehouse">
+              <arguments>
+                  <argument name="logger" xsi:type="object">Acme\Shop\Logger\Logger</argument>
+              </arguments>
+          </type>
+      </config>
+      """
+    And I have the class "Acme\Shop\Logger\ClassHandler":
+      """
+      <?php
+
+      namespace Acme\Shop\Logger;
+
+      use Magento\Framework\Logger\Handler\Base;
+
+      class ClassHandler extends Base
+      {
+          protected $fileName = '/var/log/acme_class.log';
+      }
+      """
+    And I have the class "Acme\Shop\Service\Warehouse":
+      """
+      <?php
+
+      namespace Acme\Shop\Service;
+
+      use Psr\Log\LoggerInterface;
+
+      class Warehouse
+      {
+          public function __construct(private readonly LoggerInterface $logger)
+          {
+          }
+
+          public function check(): void
+          {
+              $this->logger->error('The warehouse is not reachable');
+          }
+      }
+      """
+    And I have the context:
+      """
+      <?php
+
+      use Acme\Shop\Service\Warehouse;
+      use Behat\Behat\Context\Context;
+      use Behat\Step\When;
+
+      class FeatureContext implements Context
+      {
+          #[When('the warehouse is checked')]
+          public function theWarehouseIsChecked(Warehouse $warehouse): void
+          {
+              $warehouse->check();
+          }
+      }
+      """
+    And I have the feature:
+      """
+      Feature: Stock
+
+        Scenario: The warehouse is down
+          When the warehouse is checked
+      """
+    When I run Behat
+    Then it should pass with "Magento wrote to its logs during this run:"
+    And I should see the message "/var/log/<file>"
+    And nothing was written to the generated and var folders of the Magento project
+
+    Examples:
+      | handler                         | file             |
+      | Acme\Shop\Logger\ClassHandler   | acme_class.log   |
+      | Acme\Shop\Logger\VirtualHandler | acme_virtual.log |
