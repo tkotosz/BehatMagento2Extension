@@ -27,10 +27,6 @@
         "symfony/filesystem": "^5.4 || ^6.4 || ^7.0 || ^8.0",
         "symfony/process": "^5.4 || ^6.4 || ^7.0 || ^8.0"
     },
-    "suggest": {
-        "friends-of-behat/mink-extension": "Mink in contexts, steps and classes Magento creates (Magento 2.4.8 or newer)",
-        "friends-of-behat/page-object-extension": "Page objects, wired through the suite's DI file"
-    },
     "repositories": [
         {
             "type": "composer",
