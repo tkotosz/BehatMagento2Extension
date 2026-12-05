@@ -30,16 +30,23 @@ class GraphQlClient
     }
 
     /**
+     * Sends a GraphQL request to a store view, with its code in GraphQL's Store header
+     *
      * @param array<string, mixed> $variables
      * @return array<string, mixed> the decoded response, with its data and errors
      */
-    public function query(string $query, array $variables = [], ?string $customerToken = null): array
+    public function query(string $storeCode, string $query, array $variables = [], ?string $customerToken = null): array
     {
-        $baseUrl = $this->storeManager->getStore()->getBaseUrl(UrlInterface::URL_TYPE_WEB, true);
+        $baseUrl = $this->storeManager->getStore($storeCode)->getBaseUrl(UrlInterface::URL_TYPE_WEB, true);
+
+        $headers = ['Store' => $storeCode];
+        if ($customerToken !== null) {
+            $headers['Authorization'] = 'Bearer ' . $customerToken;
+        }
 
         $response = $this->http->post($baseUrl . 'graphql', [
             'json' => ['query' => $query, 'variables' => $variables],
-            'headers' => $customerToken !== null ? ['Authorization' => 'Bearer ' . $customerToken] : [],
+            'headers' => $headers,
         ]);
 
         return json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
@@ -50,16 +57,19 @@ class GraphQlClient
 The URL comes from Magento's configuration, so the same suite works on every environment that has a web server running
 Magento:
 
-- `getStore()` without an argument is the default store view of the default website. Nothing in the tests chooses a
-  store, so Magento resolves it like it does for `bin/magento` commands. For another store view, send its code in
-  GraphQL's `Store` header.
-- `getBaseUrl(UrlInterface::URL_TYPE_WEB, true)` is the secure base URL (`web/secure/base_url`). Without arguments,
-  `getBaseUrl()` would give the unsecure link URL here, because the test process has no secure request: often an
+- **The store view is always explicit.** GraphQL picks it from the `Store` header, and the URL is that store view's
+  own. (Without a store code, `getStore()` falls back to the default store view of the default website, like it does
+  for `bin/magento` commands: nothing in the tests chooses a store.)
+- **The secure base URL** (`getBaseUrl(UrlInterface::URL_TYPE_WEB, true)`, which is `web/secure/base_url`). Without
+  arguments, `getBaseUrl()` gives the unsecure link URL here, because the test process has no secure request: often an
   `http://` URL that redirects, and an HTTP client follows a redirect of a POST request with a GET, without the query.
 
 ## A scenario
 
 ```gherkin
+Background:
+  Given I shop in the "en_us" store view
+
 Scenario: A customer signs in and sees their account
   Given there is a customer "jane@example.com" with the password "Secret-123456"
   When I sign in as "jane@example.com" with the password "Secret-123456"
@@ -74,22 +84,36 @@ use Behat\Step\Then;
 use Behat\Step\When;
 use Magento\Customer\Api\AccountManagementInterface;
 use Magento\Customer\Api\Data\CustomerInterfaceFactory;
+use Magento\Store\Model\StoreManagerInterface;
 
 class CustomerContext implements Context
 {
+    private string $storeCode = 'default';
+
     private ?string $token = null;
 
     public function __construct(
         private readonly GraphQlClient $graphQl,
         private readonly AccountManagementInterface $accountManagement,
         private readonly CustomerInterfaceFactory $customerFactory,
+        private readonly StoreManagerInterface $storeManager,
     ) {
+    }
+
+    #[Given('I shop in the :storeCode store view')]
+    public function iShopInTheStoreView(string $storeCode): void
+    {
+        $this->storeCode = $storeCode;
     }
 
     #[Given('there is a customer :email with the password :password')]
     public function thereIsACustomer(string $email, string $password): void
     {
+        // customer accounts belong to a website: the one of the store view
+        $store = $this->storeManager->getStore($this->storeCode);
         $customer = $this->customerFactory->create()
+            ->setWebsiteId((int) $store->getWebsiteId())
+            ->setStoreId((int) $store->getId())
             ->setEmail($email)
             ->setFirstname('Jane')
             ->setLastname('Doe');
@@ -101,6 +125,7 @@ class CustomerContext implements Context
     public function iSignIn(string $email, string $password): void
     {
         $response = $this->graphQl->query(
+            $this->storeCode,
             'mutation ($email: String!, $password: String!) {
                 generateCustomerToken(email: $email, password: $password) { token }
             }',
@@ -114,7 +139,7 @@ class CustomerContext implements Context
     #[Then('my account shows the email :email')]
     public function myAccountShowsTheEmail(string $email): void
     {
-        $response = $this->graphQl->query('{ customer { email } }', [], $this->token);
+        $response = $this->graphQl->query($this->storeCode, '{ customer { email } }', [], $this->token);
 
         if (($response['data']['customer']['email'] ?? null) !== $email) {
             throw new RuntimeException(json_encode($response));
