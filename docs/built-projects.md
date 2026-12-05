@@ -53,6 +53,3 @@ Magento's developer mode, the extension doesn't regenerate an existing class.
 The extension needs Magento's code and `app/etc/config.php`, not an installed Magento. Suites whose test doubles
 replace the database (see [Areas and test doubles](areas-and-test-doubles.md)) run without a database, search engine or
 `app/etc/env.php`. That's handy in CI and right after building an image.
-
-Magento Cloud's pipeline has no test stage. Run the tests in your own CI on the same code, or, as long as they need no
-database, in a build hook after `setup:di:compile`: the build phase has no access to services.
