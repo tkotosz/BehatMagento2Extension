@@ -16,10 +16,27 @@ interception lists. That means:
 On a built project, the extension writes only to `var/cache`. It never changes `generated`, which can be read-only, as
 it is in a Docker image or after a Magento Cloud build.
 
-Classes that Magento generates (factories, proxies, plugin interceptors) must already be in `generated/code` then,
-because Magento can't write new ones. `setup:di:compile` generates them for your modules' classes only: not for test
-doubles in `features/bootstrap`, and not for module folders named `Test`. Plain test doubles need nothing generated;
-for one that does (it has a factory, a proxy or plugins), run the tests where `generated` is writable.
+That matters for the classes Magento writes itself, instead of you:
+
+- **factories**, like `FakeStockSourceFactory`, for creating new instances of a class
+- **proxies**, like `FakeStockSource\Proxy`, for creating an instance only when it's used
+- **interceptors**, like `StockIndicator\Interceptor`: for every class that has plugins, Magento writes a subclass
+  that runs the plugins around the real methods
+
+On your machine, Magento writes these into `generated/code` the first time they're needed. On a built project,
+`setup:di:compile` wrote them during the build, and only the ones your modules' code and configuration asked for. When
+`generated` is read-only, Magento can't add any later, and fails when it needs one that's missing. With the suite's DI
+files, that happens in three cases:
+
+1. **A plugin on a test double**, like on `FakeStockSource`: it needs `FakeStockSource\Interceptor`, which the build
+   never saw.
+2. **A factory or proxy of a test double**, like code asking for `FakeStockSourceFactory`.
+3. **A plugin on one of your module's classes that had no plugins at build time**: that class needs an interceptor too,
+   and the build didn't write one.
+
+Everything else needs nothing generated: preferences, constructor arguments and virtual types work on any built
+project, and so do test doubles in `features/bootstrap`. For the three cases above, run those suites where `generated`
+is writable, like on your machine or in a CI job that installs the project itself.
 
 ## No database needed
 
