@@ -36,7 +36,7 @@ return (new Config())->withProfile(
         ->withExtension(new Extension(Magento2Extension::class))
         ->withSuite(new Suite('application', [
             'contexts' => [FeatureContext::class],
-            'magento' => ['area' => 'frontend', 'override_areas' => ['test']],
+            'magento' => ['area' => 'frontend', 'di' => ['features/bootstrap/di/test.xml']],
         ]))
 );
 ```
@@ -46,14 +46,22 @@ return (new Config())->withProfile(
   anymore (in version 2, Magento started for every suite).
 - Autowiring is on for suites that use Magento, so `autowire: true` goes away too. Set `'autowire' => false` to turn it
   off.
-- `magento.area` only takes the area. The extra areas go in `magento.override_areas`: `area: [frontend, test]` becomes
-  `['area' => 'frontend', 'override_areas' => ['test']]`, and `area: test` becomes `['override_areas' => ['test']]`.
+- `magento.area` only takes the area. The test overrides move out of the modules: see the next section.
+  `area: [frontend, test]` becomes `['area' => 'frontend', 'di' => ['features/bootstrap/di/test.xml']]`, and
+  `area: test` becomes `['di' => ['features/bootstrap/di/test.xml']]`.
 - The extension's configuration key is `bex_magento2`; its `bootstrap` option is unchanged.
 
-## The test area
+## The test DI configuration
 
-Override areas don't need registering anymore, so the `tkotosz/test-area-magento2` module (or your own `AreaList` entry
-for `test`) is no longer needed. You can remove it.
+Version 2 read the test overrides from an extra Magento area, `etc/test/di.xml` in each module, which had to be
+registered (the `tkotosz/test-area-magento2` module or your own `AreaList` entry). Version 3 reads di.xml files that the
+suite lists, so the overrides live with the tests:
+
+1. Merge the `etc/test/di.xml` files of your modules into one or more files next to your tests, like
+   `features/bootstrap/di/test.xml` (same format), and list them in the suite's `di` setting.
+2. Optionally move the test doubles next to the tests too, into `features/bootstrap` (see
+   [Where to put test doubles](areas-and-test-doubles.md#where-to-put-test-doubles)).
+3. Remove the `etc/test` folders and the test-area module (or your `AreaList` entry).
 
 ## Behavior
 
@@ -61,7 +69,7 @@ for `test`) is no longer needed. You can remove it.
   suite. Scenarios that relied on state from an earlier scenario need to set it up themselves now.
 - **Compiled DI is no longer used.** The DI configuration always comes from the di.xml files (see
   [Built projects and CI](built-projects.md)).
-- **Plugins in override areas work**, also on classes that have no other plugins.
+- **Plugins in the test DI files work**, also on classes that have no other plugins.
 
 ## Removed
 

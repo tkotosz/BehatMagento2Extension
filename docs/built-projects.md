@@ -9,7 +9,7 @@ interception lists. That means:
 - Tests behave the same locally (usually no compiled DI) and on a built project, like a Docker image or a Magento Cloud
   build.
 - Out-of-date compiled DI on your machine doesn't affect the tests.
-- Override areas work on a built project without compiling them.
+- The suite's DI files work on a built project without compiling them.
 
 ## Read-only `generated` folder
 
@@ -17,8 +17,9 @@ On a built project, the extension writes only to `var/cache`. It never changes `
 it is in a Docker image or after a Magento Cloud build.
 
 Classes that Magento generates (factories, proxies, plugin interceptors) must already be in `generated/code` then,
-because Magento can't write new ones. `setup:di:compile` generates them for your modules, but it skips folders named
-`Test`. So keep test doubles that need generated classes out of `Test` folders, for example in a `Fake` folder.
+because Magento can't write new ones. `setup:di:compile` generates them for your modules' classes only: not for test
+doubles in `features/bootstrap`, and not for module folders named `Test`. Plain test doubles need nothing generated;
+for one that does (it has a factory, a proxy or plugins), run the tests where `generated` is writable.
 
 ## No database needed
 
@@ -38,4 +39,4 @@ module's `etc/di.xml` or `etc/<area>/di.xml`, clean the `config` cache:
 bin/magento cache:clean config
 ```
 
-Override areas are never cached.
+The suite's DI files are never cached.

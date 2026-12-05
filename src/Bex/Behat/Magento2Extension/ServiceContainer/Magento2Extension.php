@@ -21,7 +21,7 @@ use Symfony\Component\DependencyInjection\Reference;
 /**
  * Entry point of the extension: its configuration and the services it adds to Behat
  *
- * A suite uses Magento when it has a `magento` setting, which chooses the area and the override areas. The extension
+ * A suite uses Magento when it has a `magento` setting, which chooses the area and the DI files. The extension
  * then gives the suite its service container (Behat's `services` setting), so the suite's contexts get Magento services,
  * and turns on Behat's autowiring for it, unless the suite turns it off.
  */
@@ -76,7 +76,7 @@ final class Magento2Extension implements Extension
 
         $container->setDefinition(
             self::OBJECT_MANAGER_BUILDER_ID,
-            new Definition(ObjectManagerBuilder::class, [$this->absolutePath($bootstrapPath, $basePath)])
+            new Definition(ObjectManagerBuilder::class, [$this->absolutePath($bootstrapPath, $basePath), $basePath])
         );
 
         $container->setDefinition(self::OBJECT_MANAGER_HOLDER_ID, new Definition(ObjectManagerHolder::class));

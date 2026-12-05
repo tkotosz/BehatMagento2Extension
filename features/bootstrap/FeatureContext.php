@@ -149,6 +149,22 @@ class FeatureContext implements Context
         $this->filesystem->dumpFile($this->modulePath($module) . '/etc/' . $area . '/di.xml', $xml->getRaw());
     }
 
+    #[Given('I have the DI file :path:')]
+    public function iHaveTheDiFile(string $path, PyStringNode $xml): void
+    {
+        $this->filesystem->dumpFile($this->workingDirectory . '/' . $path, $xml->getRaw());
+    }
+
+    #[Given('I have the test class :class:')]
+    public function iHaveTheTestClass(string $class, PyStringNode $code): void
+    {
+        // features/bootstrap is where Behat autoloads the classes of the tests from
+        $this->filesystem->dumpFile(
+            $this->workingDirectory . '/features/bootstrap/' . str_replace('\\', '/', $class) . '.php',
+            $code->getRaw()
+        );
+    }
+
     #[Given('I have the configuration:')]
     public function iHaveTheConfiguration(PyStringNode $config): void
     {

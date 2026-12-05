@@ -6,8 +6,8 @@ BehatMagento2Extension
 [![Documentation](https://readthedocs.org/projects/behat-magento-2-extension/badge/?version=latest)](https://behat-magento-2-extension.readthedocs.io/)
 
 BehatMagento2Extension lets your Behat contexts use Magento 2 services. Magento's object manager creates them, so they
-follow your modules' DI configuration. For a test suite you can replace services with test doubles in extra di.xml
-files, like `etc/test/di.xml`.
+follow your modules' DI configuration. For a test suite you can replace services with test doubles in di.xml files
+that live with your tests.
 
 - Every scenario gets a new object manager, so no service state carries over between scenarios.
 - Magento doesn't have to be installed: the DI configuration comes from the code, without a database.

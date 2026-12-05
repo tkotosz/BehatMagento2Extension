@@ -27,15 +27,16 @@ For such code, run the suite without an area:
 ```
 
 The DI configuration is then the global one, as under `bin/magento`, and the code under test sets the area code
-itself. Override areas work the same way.
+itself. The suite's DI files (below) work the same way.
 
-## Override areas
+## Replacing services with test doubles
 
-An override area is a folder of di.xml files that a suite applies on top of its area. Use one to replace services
-with test doubles: a fake for an external API, an in-memory repository instead of the database, a fixed clock.
+A suite can list di.xml files of its own, which apply on top of its area. Use them to replace services with test
+doubles: a fake for an external API, an in-memory repository instead of the database, a fixed clock. They belong to the
+tests, so keep them next to the tests, not in your modules:
 
 ```xml
-<!-- app/code/Acme/Stock/etc/test/di.xml -->
+<!-- features/bootstrap/di/test.xml -->
 <?xml version="1.0"?>
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
     <preference for="Acme\Stock\Api\StockSourceInterface" type="Acme\Stock\Test\FakeStockSource"/>
@@ -43,18 +44,19 @@ with test doubles: a fake for an external API, an in-memory repository instead o
 ```
 
 ```php
-'magento' => ['override_areas' => ['test']],
+'magento' => ['di' => ['features/bootstrap/di/test.xml']],
 ```
 
 How it works:
 
-- The extension reads `etc/<name>/di.xml` of every enabled module and applies it after the area's configuration.
-- It isn't a real Magento area: Magento itself never reads these files, and the name doesn't need registering anywhere.
-  Your application is never affected by them.
+- The files use Magento's di.xml format, and Magento's schema validates them.
+- Paths are relative to the folder of the Behat configuration.
+- The extension applies them after the area's configuration. Magento itself never reads them, so your application is
+  never affected by them.
 - Everything di.xml supports works: preferences, constructor arguments, virtual types, and plugins (adding a plugin,
   also to a class that has none, or disabling one with `disabled="true"`).
 - The files are read every time Behat starts, never from Magento's cache, so changes apply on the next run.
-- An override area that no enabled module has a di.xml for stops Behat with an error, to catch typos.
+- A file that doesn't exist stops Behat with an error.
 
 ### Replacing a constructor argument
 
@@ -68,30 +70,30 @@ To replace a dependency of one class only, and keep the rest of its configuratio
 </type>
 ```
 
-### Several override areas
+### Several DI files
 
-With several override areas, they apply in the listed order, so a later one can change what an earlier one set. This
-lets suites share replacements and add their own. For example, every suite replaces the external stock API (`test`), and
-the application suite also swaps the repositories for in-memory ones (`test_in_memory`), while the integration suite
-keeps the database:
+Several files apply in the listed order, so a later one can change what an earlier one set. This lets suites share
+replacements and add their own. For example, every suite replaces the external stock API (`test.xml`), and the
+application suite also swaps the repositories for in-memory ones (`in-memory.xml`), while the integration suite keeps
+the database:
 
 ```php
 ->withSuite(new Suite('application', [
     // ...
-    'magento' => ['override_areas' => ['test', 'test_in_memory']],
+    'magento' => ['di' => ['features/bootstrap/di/test.xml', 'features/bootstrap/di/in-memory.xml']],
 ]))
 ->withSuite(new Suite('integration', [
     // ...
-    'magento' => ['override_areas' => ['test']],
+    'magento' => ['di' => ['features/bootstrap/di/test.xml']],
 ]))
 ```
 
 ### On top of another area
 
-Override areas work with any area:
+The DI files work with any area:
 
 ```php
-'magento' => ['area' => 'adminhtml', 'override_areas' => ['test']],
+'magento' => ['area' => 'adminhtml', 'di' => ['features/bootstrap/di/test.xml']],
 ```
 
 ## Test doubles in steps
@@ -143,6 +145,10 @@ set up. The next scenario starts with an empty one.
 
 ## Where to put test doubles
 
-Test doubles are ordinary classes of your module, for example in a `Test` or `Fake` folder. When you run the tests on a
-built project with a read-only `generated` folder, keep doubles that need generated classes (factories, proxies,
-plugins) out of folders named `Test`: see [Built projects and CI](built-projects.md).
+Next to the tests: Behat autoloads the classes in `features/bootstrap`, and namespaced classes work too (for example
+`features/bootstrap/Acme/Stock/Test/FakeStockSource.php` for `Acme\Stock\Test\FakeStockSource`). Magento's object
+manager creates them like any other class.
+
+When you run the tests on a built project with a read-only `generated` folder, test doubles that need generated classes
+(a factory, a proxy, or an interceptor because they have plugins) can't get them: `setup:di:compile` only generates
+classes for your modules. Plain test doubles need nothing generated. See [Built projects and CI](built-projects.md).

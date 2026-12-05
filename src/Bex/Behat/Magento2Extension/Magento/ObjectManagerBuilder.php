@@ -14,6 +14,7 @@ use Magento\Framework\Config\File\ConfigFilePool;
 use Magento\Framework\Interception\Config\Config as InterceptionConfig;
 use Magento\Framework\Interception\ObjectManager\ConfigInterface as InterceptionObjectManagerConfig;
 use Magento\Framework\Interception\PluginList\PluginList;
+use Magento\Framework\Interception\PluginListGenerator;
 use Magento\Framework\ObjectManager\Config\Reader\Dom as DiXmlReader;
 use Magento\Framework\ObjectManager\ConfigLoaderInterface;
 use Magento\Framework\ObjectManager\ConfigInterface as ObjectManagerConfig;
@@ -24,19 +25,23 @@ use RuntimeException;
 /**
  * Builds Magento object managers for a suite: always from the di.xml files, never from generated/metadata
  *
- * A suite starts with prepare(), which reads the DI configuration of its area and override areas. Then build() makes
+ * A suite starts with prepare(), which reads the DI configuration of its area and of its DI files. Then build() makes
  * a new object manager from it, as often as needed: each one starts without any service instances.
  */
 final class ObjectManagerBuilder
 {
     private bool $bootstrapLoaded = false;
 
+    /**
+     * @param string $basePath the folder of the Behat configuration: the DI files of the suites are relative to it
+     */
     public function __construct(
         private readonly string $bootstrapPath,
+        private readonly string $basePath,
     ) {
     }
 
-    public function prepare(AreaSettings $settings): DiConfiguration
+    public function prepare(SuiteSettings $settings): DiConfiguration
     {
         $this->loadBootstrap();
 
@@ -45,25 +50,24 @@ final class ObjectManagerBuilder
         $objectManager = $this->create();
 
         $areaConfig = [];
-        if ($settings->area !== AreaSettings::NO_AREA) {
+        if ($settings->area !== SuiteSettings::NO_AREA) {
             $this->assertAreaExists($objectManager, $settings->area);
         }
 
-        if ($settings->area !== Area::AREA_GLOBAL && $settings->area !== AreaSettings::NO_AREA) {
+        if ($settings->area !== Area::AREA_GLOBAL && $settings->area !== SuiteSettings::NO_AREA) {
             // the same cached configuration Magento uses for the area in developer mode
             $areaConfig = $this->service($objectManager, ConfigLoaderInterface::class)->load($settings->area);
         }
 
-        $overrideAreaConfigs = [];
-        foreach ($settings->overrideAreas as $overrideArea) {
-            $overrideAreaConfigs[$overrideArea] = $this->readOverrideArea($objectManager, $overrideArea);
-        }
+        $testDiFiles = array_map($this->absolutePath(...), $settings->diFiles);
+        $testDiConfig = $this->readDiFiles($objectManager, $testDiFiles);
 
         return new DiConfiguration(
             $settings->area,
             $areaConfig,
-            $overrideAreaConfigs,
-            $this->pluginTypes($overrideAreaConfigs)
+            $testDiFiles,
+            $testDiConfig,
+            $this->pluginTypes($testDiConfig)
         );
     }
 
@@ -76,7 +80,17 @@ final class ObjectManagerBuilder
             PluginList::class => [
                 'arguments' => [
                     'configLoader' => ['instance' => NoCompiledPluginLists::class],
-                    'scopePriorityScheme' => $this->pluginScopes(array_keys($config->overrideAreaConfigs)),
+                    'scopePriorityScheme' => $this->pluginScopes($config->testDiFiles !== []),
+                ],
+            ],
+            // the plugin list reads the plugins of the suite's DI files through this reader
+            PluginListGenerator::class => [
+                'arguments' => ['reader' => ['instance' => TestDiReader::class]],
+            ],
+            TestDiReader::class => [
+                'arguments' => [
+                    'reader' => ['instance' => DiXmlReader::class],
+                    'files' => $config->testDiFiles,
                 ],
             ],
         ]);
@@ -85,14 +99,14 @@ final class ObjectManagerBuilder
             $objectManager->configure($config->areaConfig);
         }
 
-        foreach ($config->overrideAreaConfigs as $overrideAreaConfig) {
-            $objectManager->configure($overrideAreaConfig);
+        if ($config->testDiConfig !== []) {
+            $objectManager->configure($config->testDiConfig);
         }
 
-        $this->useInterceptionFromDiXml($objectManager, $config->overridePluginTypes);
+        $this->useInterceptionFromDiXml($objectManager, $config->testPluginTypes);
 
         // without an area, the code under test can set it, as it does under bin/magento
-        if ($config->area !== AreaSettings::NO_AREA) {
+        if ($config->area !== SuiteSettings::NO_AREA) {
             $this->service($objectManager, State::class)->setAreaCode($config->area);
         }
 
@@ -116,11 +130,11 @@ final class ObjectManagerBuilder
 
     /**
      * Replaces the object manager's list of classes that have plugins with one that comes from the di.xml files (never
-     * from generated/metadata/interception.php) and also includes the classes with plugins in the override areas
+     * from generated/metadata/interception.php) and also includes the classes with plugins in the suite's DI files
      *
-     * @param array<string, true> $overridePluginTypes
+     * @param array<string, true> $testPluginTypes
      */
-    private function useInterceptionFromDiXml(ObjectManagerInterface $objectManager, array $overridePluginTypes): void
+    private function useInterceptionFromDiXml(ObjectManagerInterface $objectManager, array $testPluginTypes): void
     {
         $objectManagerConfig = $this->service($objectManager, ObjectManagerConfig::class);
         assert($objectManagerConfig instanceof InterceptionObjectManagerConfig);
@@ -134,25 +148,23 @@ final class ObjectManagerBuilder
         assert($magentoInterception instanceof InterceptionConfig);
 
         $objectManagerConfig->setInterceptionConfig(
-            new OverrideAreaInterception($magentoInterception, $objectManagerConfig, $overridePluginTypes)
+            new TestDiInterception($magentoInterception, $objectManagerConfig, $testPluginTypes)
         );
     }
 
     /**
-     * The types that have plugins in the given DI configurations
+     * The types that have plugins in the given DI configuration
      *
-     * @param array<string, array<mixed>> $configs
+     * @param array<mixed> $config
      * @return array<string, true>
      */
-    private function pluginTypes(array $configs): array
+    private function pluginTypes(array $config): array
     {
         $types = [];
 
-        foreach ($configs as $config) {
-            foreach ($config as $type => $typeConfig) {
-                if (is_array($typeConfig) && !empty($typeConfig['plugins'])) {
-                    $types[ltrim((string) $type, '\\')] = true;
-                }
+        foreach ($config as $type => $typeConfig) {
+            if (is_array($typeConfig) && !empty($typeConfig['plugins'])) {
+                $types[ltrim((string) $type, '\\')] = true;
             }
         }
 
@@ -174,39 +186,40 @@ final class ObjectManagerBuilder
     }
 
     /**
-     * Reads the etc/<area>/di.xml files of the enabled modules, without Magento's cache, so changes apply right away
+     * Reads the suite's DI files with Magento's DI XML reader (which also validates them), without Magento's cache, so
+     * changes apply right away
      *
+     * @param list<string> $files
      * @return array<mixed>
      */
-    private function readOverrideArea(ObjectManagerInterface $objectManager, string $overrideArea): array
+    private function readDiFiles(ObjectManagerInterface $objectManager, array $files): array
     {
-        $reader = $objectManager->create(DiXmlReader::class);
-        assert($reader instanceof DiXmlReader);
-        $config = $reader->read($overrideArea);
-
-        if ($config === []) {
-            throw new RuntimeException(sprintf(
-                'The override area "%s" has no DI configuration: no enabled module has an etc/%s/di.xml file.',
-                $overrideArea,
-                $overrideArea
-            ));
+        if ($files === []) {
+            return [];
         }
 
-        return $config;
+        $reader = $objectManager->create(DiXmlReader::class, ['fileResolver' => new DiFileList($files)]);
+        assert($reader instanceof DiXmlReader);
+
+        return $reader->read(TestDiReader::SCOPE);
+    }
+
+    private function absolutePath(string $path): string
+    {
+        return str_starts_with($path, '/') ? $path : $this->basePath . '/' . $path;
     }
 
     /**
      * The scopes the plugin list reads plugins from, in order. Magento adds the current area at the end.
      *
-     * @param list<string> $overrideAreas
      * @return array<string, string>
      */
-    private function pluginScopes(array $overrideAreas): array
+    private function pluginScopes(bool $withTestDi): array
     {
         $scopes = ['primary' => 'primary', 'first' => Area::AREA_GLOBAL];
 
-        foreach ($overrideAreas as $overrideArea) {
-            $scopes['override_' . $overrideArea] = $overrideArea;
+        if ($withTestDi) {
+            $scopes['test_di'] = TestDiReader::SCOPE;
         }
 
         return $scopes;
@@ -221,7 +234,7 @@ final class ObjectManagerBuilder
                 'The Magento area "%s" does not exist. The areas of this project are: %s (or %s for no area).',
                 $area,
                 implode(', ', $areas),
-                AreaSettings::NO_AREA
+                SuiteSettings::NO_AREA
             ));
         }
     }

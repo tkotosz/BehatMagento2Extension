@@ -1,7 +1,7 @@
-Feature: Replacing services with override areas
+Feature: Replacing services with the suite's DI files
   In order to test my code without its real dependencies
   As a developer
-  I want a suite to apply extra di.xml files, like etc/test/di.xml, on top of its area
+  I want a suite to apply di.xml files of the tests on top of its area
 
   Background:
     Given I have a Magento module called "Acme_Shop"
@@ -31,7 +31,7 @@ Feature: Replacing services with override areas
           }
       }
       """
-    And I have the class "Acme\Shop\Test\FakeStockSource":
+    And I have the test class "Acme\Shop\Test\FakeStockSource":
       """
       <?php
 
@@ -118,13 +118,13 @@ Feature: Replacing services with override areas
               ->withExtension(new Extension(Magento2Extension::class))
               ->withSuite(new Suite('default', [
                   'contexts' => ['FeatureContext'],
-                  'magento' => ['override_areas' => ['test']],
+                  'magento' => ['di' => ['features/bootstrap/di/test.xml']],
               ]))
       );
       """
 
   Scenario: Replacing a service with a preference
-    Given the "Acme_Shop" module has the DI configuration for the "test" area:
+    Given I have the DI file "features/bootstrap/di/test.xml":
       """
       <?xml version="1.0"?>
       <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
@@ -154,7 +154,7 @@ Feature: Replacing services with override areas
           </type>
       </config>
       """
-    And the "Acme_Shop" module has the DI configuration for the "test" area:
+    And I have the DI file "features/bootstrap/di/test.xml":
       """
       <?xml version="1.0"?>
       <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
@@ -176,7 +176,7 @@ Feature: Replacing services with override areas
     Then it should pass with "1 scenario (1 passed)"
 
   Scenario: Replacing a service with a virtual type
-    Given the "Acme_Shop" module has the DI configuration for the "test" area:
+    Given I have the DI file "features/bootstrap/di/test.xml":
       """
       <?xml version="1.0"?>
       <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
@@ -199,7 +199,7 @@ Feature: Replacing services with override areas
     Then it should pass with "1 scenario (1 passed)"
 
   Scenario: Adding a plugin
-    Given I have the class "Acme\Shop\Test\OutOfStockPlugin":
+    Given I have the test class "Acme\Shop\Test\OutOfStockPlugin":
       """
       <?php
 
@@ -215,7 +215,7 @@ Feature: Replacing services with override areas
           }
       }
       """
-    And the "Acme_Shop" module has the DI configuration for the "test" area:
+    And I have the DI file "features/bootstrap/di/test.xml":
       """
       <?xml version="1.0"?>
       <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
@@ -261,7 +261,7 @@ Feature: Replacing services with override areas
           </type>
       </config>
       """
-    And the "Acme_Shop" module has the DI configuration for the "test" area:
+    And I have the DI file "features/bootstrap/di/test.xml":
       """
       <?xml version="1.0"?>
       <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
@@ -280,15 +280,15 @@ Feature: Replacing services with override areas
     When I run Behat
     Then it should pass with "1 scenario (1 passed)"
 
-  Scenario: Override areas apply in the listed order
-    Given the "Acme_Shop" module has the DI configuration for the "test" area:
+  Scenario: DI files apply in the listed order
+    Given I have the DI file "features/bootstrap/di/test.xml":
       """
       <?xml version="1.0"?>
       <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
           <preference for="Acme\Shop\Service\StockSourceInterface" type="Acme\Shop\Test\FakeStockSource"/>
       </config>
       """
-    And the "Acme_Shop" module has the DI configuration for the "test_out_of_stock" area:
+    And I have the DI file "features/bootstrap/di/out_of_stock.xml":
       """
       <?xml version="1.0"?>
       <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
@@ -321,14 +321,14 @@ Feature: Replacing services with override areas
               ->withExtension(new Extension(Magento2Extension::class))
               ->withSuite(new Suite('default', [
                   'contexts' => ['FeatureContext'],
-                  'magento' => ['override_areas' => ['test', 'test_out_of_stock']],
+                  'magento' => ['di' => ['features/bootstrap/di/test.xml', 'features/bootstrap/di/out_of_stock.xml']],
               ]))
       );
       """
     When I run Behat
     Then it should pass with "1 scenario (1 passed)"
 
-  Scenario: An override area on top of the frontend area
+  Scenario: DI files on top of the frontend area
     Given the "Acme_Shop" module has the DI configuration for the "frontend" area:
       """
       <?xml version="1.0"?>
@@ -340,7 +340,7 @@ Feature: Replacing services with override areas
           </type>
       </config>
       """
-    And the "Acme_Shop" module has the DI configuration for the "test" area:
+    And I have the DI file "features/bootstrap/di/test.xml":
       """
       <?xml version="1.0"?>
       <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
@@ -369,15 +369,15 @@ Feature: Replacing services with override areas
               ->withExtension(new Extension(Magento2Extension::class))
               ->withSuite(new Suite('default', [
                   'contexts' => ['FeatureContext'],
-                  'magento' => ['area' => 'frontend', 'override_areas' => ['test']],
+                  'magento' => ['area' => 'frontend', 'di' => ['features/bootstrap/di/test.xml']],
               ]))
       );
       """
     When I run Behat
     Then it should pass with "1 scenario (1 passed)"
 
-  Scenario: Changes to an override area apply on the next run, without clearing Magento's cache
-    Given the "Acme_Shop" module has the DI configuration for the "test" area:
+  Scenario: Changes to a DI file apply on the next run, without clearing Magento's cache
+    Given I have the DI file "features/bootstrap/di/test.xml":
       """
       <?xml version="1.0"?>
       <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
@@ -393,7 +393,7 @@ Feature: Replacing services with override areas
       """
     And I run Behat
     And it should pass with "1 scenario (1 passed)"
-    And the "Acme_Shop" module has the DI configuration for the "test" area:
+    And I have the DI file "features/bootstrap/di/test.xml":
       """
       <?xml version="1.0"?>
       <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
@@ -415,7 +415,7 @@ Feature: Replacing services with override areas
     When I run Behat
     Then it should pass with "1 scenario (1 passed)"
 
-  Scenario: An override area without any di.xml
+  Scenario: A DI file that does not exist
     Given I have the feature:
       """
       Feature: Stock indicator
@@ -424,10 +424,10 @@ Feature: Replacing services with override areas
           Then the stock indicator of "SKU-1" is "yellow"
       """
     When I run Behat
-    Then it should fail with 'The override area "test" has no DI configuration: no enabled module has an etc/test/di.xml file.'
+    Then it should fail with "/features/bootstrap/di/test.xml does not exist."
 
   Scenario: The context sets up the test double the code under test uses
-    Given I have the class "Acme\Shop\Test\ConfigurableStockSource":
+    Given I have the test class "Acme\Shop\Test\ConfigurableStockSource":
       """
       <?php
 
@@ -451,7 +451,7 @@ Feature: Replacing services with override areas
           }
       }
       """
-    And the "Acme_Shop" module has the DI configuration for the "test" area:
+    And I have the DI file "features/bootstrap/di/test.xml":
       """
       <?xml version="1.0"?>
       <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">

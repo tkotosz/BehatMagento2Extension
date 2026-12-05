@@ -1,7 +1,7 @@
 # Injecting services
 
 Suites that use Magento get the extension's service container. It uses class and interface names as service ids. Magento's object manager creates the
-services, so they follow the DI configuration of the suite's area and override areas: preferences, constructor
+services, so they follow the DI configuration of the suite's area and DI files: preferences, constructor
 arguments, virtual types and plugins.
 
 ## Context constructors

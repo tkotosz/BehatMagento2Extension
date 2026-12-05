@@ -42,22 +42,22 @@ Magento's bootstrap file is missing.
 The suite's `magento` setting chooses where the DI configuration comes from. Both keys are optional:
 
 ```php
-'magento' => ['area' => 'frontend', 'override_areas' => ['test']],
+'magento' => ['area' => 'frontend', 'di' => ['features/bootstrap/di/test.xml']],
 ```
 
 | Key | Default | Meaning |
 |---|---|---|
 | `area` | `global` | The Magento area the suite runs in. Its `etc/<area>/di.xml` files apply on top of `etc/di.xml`. `none` sets no area code, like `bin/magento`. |
-| `override_areas` | `[]` | Folders of extra di.xml files, like `etc/test/di.xml`, applied on top of the area in the listed order. |
+| `di` | `[]` | di.xml files of the tests, applied on top of the area in the listed order. Paths are relative to the folder of the Behat configuration. |
 
 See [Areas and test doubles](areas-and-test-doubles.md) for both.
 
 Mistakes in the setting stop Behat with a message that names the suite and the problem, for example:
 
 ```text
-Invalid "magento" setting in the "default" suite: unknown keys areas (allowed: area, override_areas).
+Invalid "magento" setting in the "default" suite: unknown keys areas (allowed: area, di).
 The Magento area "storefront" does not exist. The areas of this project are: global, frontend, adminhtml, ...
-The override area "tst" has no DI configuration: no enabled module has an etc/tst/di.xml file.
+The DI file /app/features/bootstrap/di/tst.xml does not exist.
 ```
 
 A suite that uses Magento gets its services from Magento, so it can't have a `services` setting of its own. Behat stops
@@ -65,7 +65,7 @@ with an error then.
 
 ## Several suites
 
-Each suite has its own area and override areas, and gets its own object managers:
+Each suite has its own area and DI files, and gets its own object managers:
 
 ```php
 return (new Config())->withProfile(
@@ -73,7 +73,7 @@ return (new Config())->withProfile(
         ->withExtension(new Extension(Magento2Extension::class))
         ->withSuite(new Suite('application', [
             'contexts' => [ApplicationContext::class],
-            'magento' => ['override_areas' => ['test']],
+            'magento' => ['di' => ['features/bootstrap/di/test.xml']],
         ]))
         ->withSuite(new Suite('integration', [
             'contexts' => [IntegrationContext::class],

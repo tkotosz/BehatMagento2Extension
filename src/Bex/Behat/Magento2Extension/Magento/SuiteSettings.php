@@ -8,12 +8,13 @@ use Behat\Testwork\Suite\Exception\SuiteConfigurationException;
 use Behat\Testwork\Suite\Suite;
 
 /**
- * The `magento` setting of a suite: which Magento area to run in, and which override areas to apply on top of it
+ * The `magento` setting of a suite: the Magento area to run in, and the DI files to apply on top of it
  *
- * Example: ['area' => 'frontend', 'override_areas' => ['test']]. Both keys are optional; the area defaults to global.
- * The area `none` sets no area code, like bin/magento: for code that sets the area itself.
+ * Example: ['area' => 'frontend', 'di' => ['features/bootstrap/di.xml']]. Both keys are optional; the area defaults to
+ * global. The area `none` sets no area code, like bin/magento: for code that sets the area itself. DI file paths are
+ * relative to the folder of the Behat configuration.
  */
-final readonly class AreaSettings
+final readonly class SuiteSettings
 {
     private const SETTING = 'magento';
 
@@ -25,11 +26,11 @@ final readonly class AreaSettings
     public const NO_AREA = 'none';
 
     /**
-     * @param list<string> $overrideAreas
+     * @param list<string> $diFiles
      */
     private function __construct(
         public string $area,
-        public array $overrideAreas,
+        public array $diFiles,
     ) {
     }
 
@@ -42,12 +43,12 @@ final readonly class AreaSettings
         $settings = $suite->getSetting(self::SETTING);
 
         if (!is_array($settings)) {
-            throw self::invalid($suite, 'it must be an array, like [\'area\' => \'frontend\', \'override_areas\' => [\'test\']]');
+            throw self::invalid($suite, 'it must be an array, like [\'area\' => \'frontend\', \'di\' => [\'features/bootstrap/di.xml\']]');
         }
 
-        $unknownKeys = array_diff(array_keys($settings), ['area', 'override_areas']);
+        $unknownKeys = array_diff(array_keys($settings), ['area', 'di']);
         if ($unknownKeys !== []) {
-            throw self::invalid($suite, sprintf('unknown keys %s (allowed: area, override_areas)', implode(', ', $unknownKeys)));
+            throw self::invalid($suite, sprintf('unknown keys %s (allowed: area, di)', implode(', ', $unknownKeys)));
         }
 
         $area = $settings['area'] ?? self::DEFAULT_AREA;
@@ -55,18 +56,18 @@ final readonly class AreaSettings
             throw self::invalid($suite, 'area must be the code of a Magento area, like global, frontend or adminhtml, or none');
         }
 
-        $overrideAreas = $settings['override_areas'] ?? [];
-        if (!is_array($overrideAreas) || !array_is_list($overrideAreas)) {
-            throw self::invalid($suite, 'override_areas must be a list of area names, like [\'test\']');
+        $diFiles = $settings['di'] ?? [];
+        if (!is_array($diFiles) || !array_is_list($diFiles)) {
+            throw self::invalid($suite, 'di must be a list of di.xml files, like [\'features/bootstrap/di.xml\']');
         }
 
-        foreach ($overrideAreas as $overrideArea) {
-            if (!is_string($overrideArea) || $overrideArea === '') {
-                throw self::invalid($suite, 'override_areas must only contain area names, like \'test\'');
+        foreach ($diFiles as $diFile) {
+            if (!is_string($diFile) || $diFile === '') {
+                throw self::invalid($suite, 'di must only contain paths of di.xml files, like \'features/bootstrap/di.xml\'');
             }
         }
 
-        return new self($area, $overrideAreas);
+        return new self($area, $diFiles);
     }
 
     private static function invalid(Suite $suite, string $problem): SuiteConfigurationException

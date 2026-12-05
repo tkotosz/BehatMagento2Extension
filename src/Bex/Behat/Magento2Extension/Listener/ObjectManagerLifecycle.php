@@ -8,7 +8,7 @@ use Behat\Behat\EventDispatcher\Event\ExampleTested;
 use Behat\Behat\EventDispatcher\Event\ScenarioTested;
 use Behat\Testwork\EventDispatcher\Event\SuiteTested;
 use Behat\Testwork\Suite\Suite;
-use Bex\Behat\Magento2Extension\Magento\AreaSettings;
+use Bex\Behat\Magento2Extension\Magento\SuiteSettings;
 use Bex\Behat\Magento2Extension\Magento\DiConfiguration;
 use Bex\Behat\Magento2Extension\Magento\ObjectManagerBuilder;
 use Bex\Behat\Magento2Extension\Magento\ObjectManagerHolder;
@@ -51,7 +51,7 @@ final class ObjectManagerLifecycle implements EventSubscriberInterface
             return;
         }
 
-        $this->diConfiguration = $this->objectManagerBuilder->prepare(AreaSettings::fromSuite($suite));
+        $this->diConfiguration = $this->objectManagerBuilder->prepare(SuiteSettings::fromSuite($suite));
         $this->rebuild();
     }
 

@@ -60,7 +60,14 @@ Feature: Testing a built project, like a Docker image
     Then it should pass with "1 scenario (1 passed)"
     And the generated files of the compiled Magento project are unchanged
 
-  Scenario: Override areas work without being compiled or registered
+  Scenario: The suite's DI files work without being compiled
+    Given I have the DI file "features/bootstrap/di/test.xml":
+      """
+      <?xml version="1.0"?>
+      <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+          <preference for="Fixture\BuiltImage\Service\GreeterInterface" type="Fixture\BuiltImage\Fake\FakeGreeter"/>
+      </config>
+      """
     Given I have the feature:
       """
       Feature: Greeting
@@ -83,7 +90,7 @@ Feature: Testing a built project, like a Docker image
               ->withExtension(new Extension(Magento2Extension::class, ['bootstrap' => '%compiled_magento_project%/app/bootstrap.php']))
               ->withSuite(new Suite('default', [
                   'contexts' => ['FeatureContext'],
-                  'magento' => ['area' => 'frontend', 'override_areas' => ['test']],
+                  'magento' => ['area' => 'frontend', 'di' => ['features/bootstrap/di/test.xml']],
               ]))
       );
       """

@@ -160,8 +160,8 @@ Feature: Configuring the extension
 
     Examples:
       | settings                       | problem                                                                       |
-      | 'frontend'                     | it must be an array, like ['area' => 'frontend', 'override_areas' => ['test']] |
-      | ['areas' => ['frontend']]      | unknown keys areas (allowed: area, override_areas)                            |
+      | 'frontend'                     | it must be an array, like ['area' => 'frontend', 'di' => ['features/bootstrap/di.xml']] |
+      | ['areas' => ['frontend']]      | unknown keys areas (allowed: area, di)                            |
       | ['area' => '']                 | area must be the code of a Magento area, like global, frontend or adminhtml, or none |
-      | ['override_areas' => 'test']   | override_areas must be a list of area names, like ['test']                    |
-      | ['override_areas' => [['x']]]  | override_areas must only contain area names, like 'test'                      |
+      | ['di' => 'di.xml']             | di must be a list of di.xml files, like ['features/bootstrap/di.xml']         |
+      | ['di' => [['x']]]              | di must only contain paths of di.xml files, like 'features/bootstrap/di.xml'  |
