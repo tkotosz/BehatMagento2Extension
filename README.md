@@ -73,6 +73,10 @@ The documentation is at **https://behat-magento-2-extension.readthedocs.io/**:
 
 Its source is in [docs/](docs/), Markdown pages built with Sphinx.
 
+For a complete project, see [magento2-bdd-example](https://github.com/tkotosz/magento2-bdd-example): a Magento 2.4.9
+project whose feature is tested at four levels with this extension, from plain domain objects to `bin/magento`, in a
+Docker environment and in CI.
+
 Development
 -----------
 

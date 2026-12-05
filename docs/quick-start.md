@@ -93,3 +93,5 @@ The extension creates `State` with Magento's object manager, as Magento itself w
 - [Configuration](configuration.md): the bootstrap file and the suite settings
 - [Injecting services](injecting-services.md): every way to get Magento services into your contexts
 - [Areas and test doubles](areas-and-test-doubles.md): replacing services for your tests
+- [magento2-bdd-example](https://github.com/tkotosz/magento2-bdd-example): a complete Magento project tested at four
+  levels with this extension

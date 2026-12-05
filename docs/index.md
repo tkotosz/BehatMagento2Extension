@@ -28,4 +28,6 @@ upgrading
 
 - [GitHub repository](https://github.com/tkotosz/BehatMagento2Extension)
 - [Packagist](https://packagist.org/packages/bex/behat-magento2-extension)
+- [Example project](https://github.com/tkotosz/magento2-bdd-example): a Magento project whose feature is tested at four
+  levels with this extension, in a Docker environment and in CI
 - [Behat documentation](https://docs.behat.org)
