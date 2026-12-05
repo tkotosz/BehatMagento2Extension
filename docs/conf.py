@@ -14,5 +14,13 @@ exclude_patterns = ['_build']
 # headings get anchors, so pages can link to sections: [text](configuration.md#the-magento-setting)
 myst_heading_anchors = 3
 
-html_theme = 'sphinx_rtd_theme'
+html_theme = 'shibuya'
+html_theme_options = {
+    'github_url': 'https://github.com/tkotosz/BehatMagento2Extension',
+}
+
+# Highlight PHP snippets that don't start with <?php (Pygments' PHP lexer needs that tag, or startinline)
+highlight_options = {
+    'php': {'startinline': True},
+}
 html_title = 'Behat Magento 2 Extension'
