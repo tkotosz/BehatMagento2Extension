@@ -127,15 +127,27 @@ final class CacheFolder
         return $files !== false ? $files : [];
     }
 
+    /**
+     * Removes the folders of earlier fingerprints: only real folders named like a fingerprint, the ones this class made.
+     * Nothing else in the project's folder, and never through a symlink (what it points to isn't the extension's).
+     */
     private function removeOtherFingerprints(string $projectFolder, string $current): void
     {
         foreach ($this->glob($projectFolder . '/*') as $folder) {
-            if ($folder !== $current && is_dir($folder)) {
+            $isFingerprintFolder = preg_match('/^[0-9a-f]{40}$/', basename($folder)) === 1
+                && is_dir($folder)
+                && !is_link($folder);
+
+            if ($folder !== $current && $isFingerprintFolder) {
                 $this->remove($folder);
             }
         }
     }
 
+    /**
+     * Removes a folder and what's in it. Symlinks in it are removed, but not followed (RecursiveDirectoryIterator
+     * doesn't go into symlinked folders).
+     */
     private function remove(string $folder): void
     {
         $entries = new RecursiveIteratorIterator(

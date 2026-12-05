@@ -41,7 +41,8 @@ You never need to clean them. When Behat starts, the extension takes a fingerpri
 is made of: `app/etc/config.php`, `app/etc/env.php`, `app/etc/di.xml`, the `di.xml`, `module.xml` and
 `extension_attributes.xml` files of every module, and Composer's list of installed packages
 (`vendor/composer/installed.json`). When any of them changed, the tests get a new, empty cache folder (about 16 ms for
-370 modules), and the previous one is removed. The suite's own DI files are never cached at all.
+370 modules), and the previous one is removed: only the extension's own fingerprint folders are removed, never anything
+else in the cache folder, and never through a symlink. The suite's own DI files are never cached at all.
 
 The tests also leave Magento's `var/.regenerate` flag alone. Composer sets it after installing or updating packages, so
 that the application clears its generated folders the next time it starts; the tests' generated classes are in the

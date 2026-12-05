@@ -29,6 +29,10 @@ class FeatureContext implements Context
 
     private readonly Filesystem $filesystem;
 
+    private const OLD_FINGERPRINT = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+
+    private const SYMLINKED_FINGERPRINT = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+
     private string $workingDirectory;
 
     /** @var list<string> */
@@ -329,6 +333,34 @@ class FeatureContext implements Context
         }
     }
 
+    #[Given('the cache folder :folder has an old fingerprint folder, another folder, and a symlink to a folder outside it')]
+    public function theCacheFolderHasAnOldFingerprintFolderAnotherFolderAndASymlink(string $folder): void
+    {
+        $projectFolder = $this->projectCacheFolder($folder);
+        $this->filesystem->dumpFile($projectFolder . '/' . self::OLD_FINGERPRINT . '/var/cache/entry', 'old');
+        $this->filesystem->dumpFile($projectFolder . '/notes/notes.txt', 'mine');
+        $this->filesystem->dumpFile($this->workingDirectory . '/outside/precious.txt', 'mine');
+        // named like a fingerprint folder
+        $this->filesystem->symlink($this->workingDirectory . '/outside', $projectFolder . '/' . self::SYMLINKED_FINGERPRINT);
+        $this->filesystem->symlink($this->workingDirectory . '/outside', $projectFolder . '/' . self::OLD_FINGERPRINT . '/var/link');
+    }
+
+    #[Then('only the old fingerprint folder was removed from the cache folder :folder')]
+    public function onlyTheOldFingerprintFolderWasRemoved(string $folder): void
+    {
+        $projectFolder = $this->projectCacheFolder($folder);
+        $problems = array_filter([
+            file_exists($projectFolder . '/' . self::OLD_FINGERPRINT) ? 'the old fingerprint folder is still there' : null,
+            !is_file($projectFolder . '/notes/notes.txt') ? 'the other folder was removed' : null,
+            !is_link($projectFolder . '/' . self::SYMLINKED_FINGERPRINT) ? 'the symlink was removed' : null,
+            !is_file($this->workingDirectory . '/outside/precious.txt') ? 'the folder the symlink points to was emptied' : null,
+        ]);
+
+        if ($problems !== []) {
+            throw new RuntimeException(implode(', ', $problems));
+        }
+    }
+
     #[Then('Magento wrote its cache into the cache folder :folder')]
     public function magentoWroteItsCacheIntoTheCacheFolder(string $folder): void
     {
@@ -424,5 +456,16 @@ class FeatureContext implements Context
         }
 
         return $this->behatProcess;
+    }
+
+    /**
+     * The project's folder in a cache folder: named by a hash of the project's root folder (see CacheFolder)
+     */
+    private function projectCacheFolder(string $folder): string
+    {
+        $bootstrap = realpath($this->workingDirectory . '/app/bootstrap.php');
+        assert($bootstrap !== false);
+
+        return $this->workingDirectory . '/' . $folder . '/' . sha1(dirname($bootstrap, 2));
     }
 }

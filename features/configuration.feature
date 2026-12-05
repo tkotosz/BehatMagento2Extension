@@ -99,6 +99,41 @@ Feature: Configuring the extension
     And Magento wrote its cache into the cache folder "behat-cache"
     And nothing was written to the generated and var folders of the Magento project
 
+  Scenario: Only the cache folder's own old folders are removed
+    # the cache folder of a project has a folder per DI fingerprint, and the folders of earlier fingerprints are removed:
+    # never anything else in it, and never through a symlink
+    Given the Magento module "Magento_Store" is enabled
+    And the cache folder "behat-cache" has an old fingerprint folder, another folder, and a symlink to a folder outside it
+    And I have the feature:
+      """
+      Feature: Something
+
+        Scenario: Something
+          Then Magento runs in the "global" area
+      """
+    And I have the configuration:
+      """
+      <?php
+
+      use Behat\Config\Config;
+      use Behat\Config\Extension;
+      use Behat\Config\Profile;
+      use Behat\Config\Suite;
+      use Bex\Behat\Magento2Extension\ServiceContainer\Magento2Extension;
+
+      return (new Config())->withProfile(
+          (new Profile('default'))
+              ->withExtension(new Extension(Magento2Extension::class, ['cache_dir' => 'behat-cache']))
+              ->withSuite(new Suite('default', [
+                  'contexts' => ['FeatureContext'],
+                  'magento' => [],
+              ]))
+      );
+      """
+    When I run Behat
+    Then it should pass with "1 scenario (1 passed)"
+    And only the old fingerprint folder was removed from the cache folder "behat-cache"
+
   Scenario: The bootstrap file does not exist
     Given I have the configuration:
       """
