@@ -22,15 +22,17 @@ A suite uses Magento when it has a `magento` setting. `[]` means the defaults (s
 ```php
 new Suite('default', [
     'contexts' => [FeatureContext::class],
-    'autowire' => true,
     'magento' => [],
 ])
 ```
 
-- `magento`: the extension starts Magento for the suite and gives it the extension's service container (Behat's
-  `services` setting), which creates Magento services (see [Injecting services](injecting-services.md)).
-- `autowire`: Behat fills in class and interface arguments of context constructors, steps and transformations on its own.
-  Without it, you list the services in the configuration.
+For such a suite, the extension:
+
+- starts Magento, and gives the suite the extension's service container (Behat's `services` setting), which creates
+  Magento services (see [Injecting services](injecting-services.md))
+- turns on Behat's autowiring (the `autowire` setting), so Behat fills in the class and interface arguments of context
+  constructors. Set `'autowire' => false` to list the constructor arguments in the configuration yourself, for
+  example when another extension should create some of them.
 
 Other suites don't start Magento at all, so a suite for plain PHP code can run next to Magento suites, and even when
 Magento's bootstrap file is missing.
@@ -71,12 +73,10 @@ return (new Config())->withProfile(
         ->withExtension(new Extension(Magento2Extension::class))
         ->withSuite(new Suite('application', [
             'contexts' => [ApplicationContext::class],
-            'autowire' => true,
             'magento' => ['override_areas' => ['test']],
         ]))
         ->withSuite(new Suite('integration', [
             'contexts' => [IntegrationContext::class],
-            'autowire' => true,
             'magento' => [],
         ]))
 );

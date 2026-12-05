@@ -49,7 +49,6 @@ return (new Config())->withProfile(
         ->withExtension(new Extension(Magento2Extension::class))
         ->withSuite(new Suite('default', [
             'contexts' => [FeatureContext::class],
-            'autowire' => true,
             'magento' => [],
         ]))
 );

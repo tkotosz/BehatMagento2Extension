@@ -34,7 +34,6 @@ return (new Config())->withProfile(
         ->withExtension(new Extension(Magento2Extension::class))
         ->withSuite(new Suite('default', [
             'contexts' => [FeatureContext::class],
-            'autowire' => true,
             'magento' => [],
         ]))
 );
@@ -43,7 +42,7 @@ return (new Config())->withProfile(
 With this configuration:
 
 - the extension starts Magento for the `default` suite (it has a `magento` setting), using `app/bootstrap.php`
-- with `autowire`, Behat asks the extension for every class or interface argument of your contexts and steps
+- Behat asks the extension for every class or interface argument of your contexts and steps
 
 ## A first scenario
 

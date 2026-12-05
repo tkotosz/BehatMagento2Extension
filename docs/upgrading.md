@@ -35,7 +35,6 @@ return (new Config())->withProfile(
     (new Profile('default'))
         ->withExtension(new Extension(Magento2Extension::class))
         ->withSuite(new Suite('application', [
-            'autowire' => true,
             'contexts' => [FeatureContext::class],
             'magento' => ['area' => 'frontend', 'override_areas' => ['test']],
         ]))
@@ -45,6 +44,8 @@ return (new Config())->withProfile(
 - The `services` setting goes away: a suite uses Magento when it has a `magento` setting (`'magento' => []` for the
   defaults), and the extension gives it its service container. Suites without a `magento` setting don't start Magento
   anymore (in version 2, Magento started for every suite).
+- Autowiring is on for suites that use Magento, so `autowire: true` goes away too. Set `'autowire' => false` to turn it
+  off.
 - `magento.area` only takes the area. The extra areas go in `magento.override_areas`: `area: [frontend, test]` becomes
   `['area' => 'frontend', 'override_areas' => ['test']]`, and `area: test` becomes `['override_areas' => ['test']]`.
 - The extension's configuration key is `bex_magento2`; its `bootstrap` option is unchanged.

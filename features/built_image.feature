@@ -53,7 +53,6 @@ Feature: Testing a built project, like a Docker image
               ->withSuite(new Suite('default', [
                   'contexts' => ['FeatureContext'],
                   'magento' => [],
-                  'autowire' => true,
               ]))
       );
       """
@@ -84,7 +83,6 @@ Feature: Testing a built project, like a Docker image
               ->withExtension(new Extension(Magento2Extension::class, ['bootstrap' => '%compiled_magento_project%/app/bootstrap.php']))
               ->withSuite(new Suite('default', [
                   'contexts' => ['FeatureContext'],
-                  'autowire' => true,
                   'magento' => ['area' => 'frontend', 'override_areas' => ['test']],
               ]))
       );

@@ -18,17 +18,18 @@ class FeatureContext implements Context
 }
 ```
 
-With `'autowire' => true`, Behat fills in the constructor. Without it, list the services in the configuration, with an
-`@` in front:
+Behat fills in the constructor: the extension turns on autowiring for suites that use Magento. With
+`'autowire' => false`, list the services in the configuration instead, with an `@` in front:
 
 ```php
-(new Suite('default', ['magento' => []]))
+(new Suite('default', ['magento' => [], 'autowire' => false]))
     ->addContext(FeatureContext::class, ['@Magento\Catalog\Api\ProductRepositoryInterface'])
 ```
 
 ## Step arguments
 
-With `'autowire' => true`, a step can also ask for services, after the arguments that come from the step text:
+A step can also ask for services, after the arguments that come from the step text. Behat always fills these in,
+whatever the `autowire` setting:
 
 ```php
 #[When('I export the stock of :sku')]

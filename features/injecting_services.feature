@@ -60,7 +60,6 @@ Feature: Injecting Magento services into contexts
               ->withSuite(new Suite('default', [
                   'contexts' => ['FeatureContext'],
                   'magento' => [],
-                  'autowire' => true,
               ]))
       );
       """
@@ -145,7 +144,7 @@ Feature: Injecting Magento services into contexts
     When I run Behat
     Then it should pass with "1 scenario (1 passed)"
 
-  Scenario: Listing the services for the context constructor in the configuration
+  Scenario: Listing the services for the context constructor in the configuration, without autowiring
     Given I have the context:
       """
       <?php
@@ -183,7 +182,7 @@ Feature: Injecting Magento services into contexts
           (new Profile('default'))
               ->withExtension(new Extension(Magento2Extension::class))
               ->withSuite(
-                  (new Suite('default', ['magento' => []]))
+                  (new Suite('default', ['magento' => [], 'autowire' => false]))
                       ->addContext('FeatureContext', ['@Acme\Shop\Service\PriceFormatterInterface'])
               )
       );
@@ -297,3 +296,47 @@ Feature: Injecting Magento services into contexts
       """
     When I run Behat
     Then it should fail with 'Magento could not create "Acme\Shop\Service\TaxCalculatorInterface"'
+
+  Scenario: Without autowiring, context constructors are not filled in
+    Given I have the context:
+      """
+      <?php
+
+      use Acme\Shop\Service\PriceFormatterInterface;
+      use Behat\Behat\Context\Context;
+      use Behat\Step\Then;
+
+      class FeatureContext implements Context
+      {
+          public function __construct(private readonly PriceFormatterInterface $priceFormatter)
+          {
+          }
+
+          #[Then('the price :price is shown as :text')]
+          public function thePriceIsShownAs(float $price, string $text): void
+          {
+          }
+      }
+      """
+    And I have the configuration:
+      """
+      <?php
+
+      use Behat\Config\Config;
+      use Behat\Config\Extension;
+      use Behat\Config\Profile;
+      use Behat\Config\Suite;
+      use Bex\Behat\Magento2Extension\ServiceContainer\Magento2Extension;
+
+      return (new Config())->withProfile(
+          (new Profile('default'))
+              ->withExtension(new Extension(Magento2Extension::class))
+              ->withSuite(new Suite('default', [
+                  'contexts' => ['FeatureContext'],
+                  'magento' => [],
+                  'autowire' => false,
+              ]))
+      );
+      """
+    When I run Behat
+    Then it should fail with "Can not find a matching value for an argument `$priceFormatter` of the method `FeatureContext::__construct()`."

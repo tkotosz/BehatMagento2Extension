@@ -60,7 +60,6 @@ Feature: Configuring the extension
               ->withSuite(new Suite('default', [
                   'contexts' => ['FeatureContext'],
                   'magento' => [],
-                  'autowire' => true,
               ]))
       );
       """

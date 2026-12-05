@@ -22,7 +22,8 @@ use Symfony\Component\DependencyInjection\Reference;
  * Entry point of the extension: its configuration and the services it adds to Behat
  *
  * A suite uses Magento when it has a `magento` setting, which chooses the area and the override areas. The extension
- * then gives the suite its service container (Behat's `services` setting), so the suite's contexts get Magento services.
+ * then gives the suite its service container (Behat's `services` setting), so the suite's contexts get Magento services,
+ * and turns on Behat's autowiring for it, unless the suite turns it off.
  */
 final class Magento2Extension implements Extension
 {
@@ -97,16 +98,17 @@ final class Magento2Extension implements Extension
 
     public function process(ContainerBuilder $container): void
     {
-        $this->giveMagentoSuitesTheServiceContainer($container);
+        $this->setUpMagentoSuites($container);
     }
 
     /**
-     * Sets the `services` setting of every suite that has a `magento` setting to this extension's container
+     * Gives every suite that has a `magento` setting this extension's container as its `services`, and autowiring
+     * (Behat's `autowire` setting) unless the suite sets it itself
      *
      * Behat keeps the configured suites in the suite.configurations parameter until it builds them, so they can still
      * be changed here.
      */
-    private function giveMagentoSuitesTheServiceContainer(ContainerBuilder $container): void
+    private function setUpMagentoSuites(ContainerBuilder $container): void
     {
         $suites = $container->getParameter('suite.configurations');
         assert(is_array($suites));
@@ -130,6 +132,7 @@ final class Magento2Extension implements Extension
             }
 
             $suite['settings']['services'] = $containerReference;
+            $suite['settings']['autowire'] ??= true;
             $suites[$name] = $suite;
         }
 

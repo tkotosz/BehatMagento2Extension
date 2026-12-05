@@ -91,7 +91,6 @@ Feature: A fresh object manager for every scenario
               ->withSuite(new Suite('default', [
                   'contexts' => ['FeatureContext'],
                   'magento' => [],
-                  'autowire' => true,
               ]))
       );
       """
