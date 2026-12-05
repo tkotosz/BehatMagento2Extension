@@ -13,6 +13,7 @@ use Magento\Framework\App\ObjectManagerFactory;
 use Magento\Framework\App\State;
 use Magento\Framework\Code\Generator\Autoloader as CodeGeneratorAutoloader;
 use Magento\Framework\Config\File\ConfigFilePool;
+use Magento\Framework\Filesystem\DriverPool;
 use Magento\Framework\Interception\Config\Config as InterceptionConfig;
 use Magento\Framework\Interception\ObjectManager\ConfigInterface as InterceptionObjectManagerConfig;
 use Magento\Framework\Interception\PluginList\PluginList;
@@ -55,7 +56,7 @@ final class ObjectManagerBuilder
 
         // A separate object manager reads the configuration, so the services it creates while reading (like the
         // configuration cache and the XML reader) don't exist yet when the configuration is applied to a new one
-        $objectManager = $this->create();
+        $objectManager = $this->create([]);
 
         $areaConfig = [];
         if ($settings->area !== SuiteSettings::NO_AREA) {
@@ -81,28 +82,9 @@ final class ObjectManagerBuilder
 
     public function build(DiConfiguration $config): ObjectManagerInterface
     {
-        $objectManager = $this->create();
+        $objectManager = $this->create($config->testDiFiles);
 
         // first all configuration, then anything that creates services, so those follow the configuration too
-        $objectManager->configure([
-            PluginList::class => [
-                'arguments' => [
-                    'configLoader' => ['instance' => NoCompiledPluginLists::class],
-                    'scopePriorityScheme' => $this->pluginScopes($config->testDiFiles !== []),
-                ],
-            ],
-            // the plugin list reads the plugins of the suite's DI files through this reader
-            PluginListGenerator::class => [
-                'arguments' => ['reader' => ['instance' => TestDiReader::class]],
-            ],
-            TestDiReader::class => [
-                'arguments' => [
-                    'reader' => ['instance' => DiXmlReader::class],
-                    'files' => $config->testDiFiles,
-                ],
-            ],
-        ]);
-
         if ($config->areaConfig !== []) {
             $objectManager->configure($config->areaConfig);
         }
@@ -121,7 +103,10 @@ final class ObjectManagerBuilder
         return $objectManager;
     }
 
-    private function create(): ObjectManagerInterface
+    /**
+     * @param list<string> $testDiFiles
+     */
+    private function create(array $testDiFiles): ObjectManagerInterface
     {
         $this->unregisterCodeGeneratorAutoloaders();
 
@@ -132,6 +117,12 @@ final class ObjectManagerBuilder
             $this->cacheFolder()->magentoDirectories(),
             is_array($params[Bootstrap::INIT_PARAM_FILESYSTEM_DIR_PATHS] ?? null) ? $params[Bootstrap::INIT_PARAM_FILESYSTEM_DIR_PATHS] : []
         );
+        // the project's var/.regenerate flag belongs to the application: Magento would remove it and clear the
+        // generated folders when it makes the object manager (unless the project has its own file driver)
+        $params[Bootstrap::INIT_PARAM_FILESYSTEM_DRIVERS] = is_array($params[Bootstrap::INIT_PARAM_FILESYSTEM_DRIVERS] ?? null)
+            ? $params[Bootstrap::INIT_PARAM_FILESYSTEM_DRIVERS]
+            : [];
+        $params[Bootstrap::INIT_PARAM_FILESYSTEM_DRIVERS][DriverPool::FILE] ??= RegenerationFlagHidingFileDriver::class;
         // with Behat's MinkExtension, its configuration, for di.xml arguments of the type init_parameter
         if ($this->behatServices->hasClass(MinkParameters::class)) {
             $minkParameters = $this->behatServices->getByClass(MinkParameters::class);
@@ -147,7 +138,8 @@ final class ObjectManagerBuilder
         $factory = new DeveloperObjectManagerFactory(
             Bootstrap::createFilesystemDirectoryList($rootDir, $params),
             Bootstrap::createFilesystemDriverPool($params),
-            new ConfigFilePool()
+            new ConfigFilePool(),
+            $this->pluginListConfiguration($testDiFiles)
         );
 
         $objectManager = Bootstrap::create($rootDir, $params, $factory)->getObjectManager();
@@ -155,6 +147,37 @@ final class ObjectManagerBuilder
         $objectManager->useBehatServices($this->behatServices);
 
         return $objectManager;
+    }
+
+    /**
+     * How the plugin list reads the plugins: never from generated/metadata, and also from the suite's DI files
+     *
+     * It's part of Magento's primary DI configuration (see DeveloperObjectManagerFactory): Magento may already create
+     * the plugin list while it makes the object manager, before any configuration added later applies.
+     *
+     * @param list<string> $testDiFiles
+     * @return array<string, array{arguments: array<string, mixed>}>
+     */
+    private function pluginListConfiguration(array $testDiFiles): array
+    {
+        return [
+            PluginList::class => [
+                'arguments' => [
+                    'configLoader' => ['instance' => NoCompiledPluginLists::class],
+                    'scopePriorityScheme' => $this->pluginScopes($testDiFiles !== []),
+                ],
+            ],
+            // the plugin list reads the plugins of the suite's DI files through this reader
+            PluginListGenerator::class => [
+                'arguments' => ['reader' => ['instance' => TestDiReader::class]],
+            ],
+            TestDiReader::class => [
+                'arguments' => [
+                    'reader' => ['instance' => DiXmlReader::class],
+                    'files' => $testDiFiles,
+                ],
+            ],
+        ];
     }
 
     /**

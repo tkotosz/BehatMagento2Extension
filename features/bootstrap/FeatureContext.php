@@ -192,6 +192,13 @@ class FeatureContext implements Context
         $this->filesystem->dumpFile($this->workingDirectory . '/app/etc/env.php', $content->getRaw());
     }
 
+    #[Given('Composer asked the Magento project to make its generated classes again')]
+    public function composerAskedTheMagentoProjectToMakeItsGeneratedClassesAgain(): void
+    {
+        // what Magento's Composer plugin does after it installs or updates packages
+        $this->filesystem->dumpFile($this->workingDirectory . '/var/.regenerate', '');
+    }
+
     #[Given('I have the configuration:')]
     public function iHaveTheConfiguration(PyStringNode $config): void
     {
@@ -341,6 +348,14 @@ class FeatureContext implements Context
 
         if ($content === false || !str_contains($content, $text)) {
             throw new RuntimeException(sprintf('The log %s does not contain "%s".', $path, $text));
+        }
+    }
+
+    #[Then('the Magento project still has its var\/.regenerate flag')]
+    public function theMagentoProjectStillHasItsRegenerateFlag(): void
+    {
+        if (!is_file($this->workingDirectory . '/var/.regenerate')) {
+            throw new RuntimeException('The var/.regenerate flag of the Magento project was removed');
         }
     }
 

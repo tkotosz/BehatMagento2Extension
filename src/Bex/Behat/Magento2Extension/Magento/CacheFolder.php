@@ -21,8 +21,9 @@ use SplFileInfo;
  * Its location is <cache_dir option>/<project>/<DI fingerprint> (by default the cache_dir option is
  * behat-magento2-extension in the system temp folder). The fingerprint is a hash of every file the DI configuration and
  * the generated classes are made of (app/etc/config.php, env.php, the di.xml, module.xml and extension_attributes.xml
- * files of the modules), so when one of them changes, the tests get a new, empty folder: Magento's caches and generated
- * classes are never out of date. Folders of earlier fingerprints are removed.
+ * files of the modules, and Composer's list of installed packages), so when one of them changes, the tests get a new,
+ * empty folder: Magento's caches and generated classes are never out of date. Folders of earlier fingerprints are
+ * removed.
  */
 final class CacheFolder
 {
@@ -80,6 +81,8 @@ final class CacheFolder
             $this->projectRoot . '/app/etc/env.php',
             $this->projectRoot . '/app/etc/di.xml',
             ...$this->glob($this->projectRoot . '/app/etc/*/di.xml'),
+            // Composer can change any class (Magento asks for its generated classes to be made again then)
+            $this->vendorFolder() . '/composer/installed.json',
         ];
 
         foreach ((new ComponentRegistrar())->getPaths(ComponentRegistrar::MODULE) as $modulePath) {
@@ -101,6 +104,17 @@ final class CacheFolder
         }
 
         return sha1(implode("\n", $hashes));
+    }
+
+    /**
+     * The project's Composer vendor folder, as Magento's app/etc/vendor_path.php sets it
+     */
+    private function vendorFolder(): string
+    {
+        $vendorPathFile = $this->projectRoot . '/app/etc/vendor_path.php';
+        $vendorPath = is_file($vendorPathFile) ? require $vendorPathFile : 'vendor';
+
+        return $this->projectRoot . '/' . (is_string($vendorPath) ? $vendorPath : 'vendor');
     }
 
     /**

@@ -234,6 +234,69 @@ Feature: Replacing services with the suite's DI files
     When I run Behat
     Then it should pass with "1 scenario (1 passed)"
 
+  Scenario: Adding a plugin, also when Magento creates classes with plugins while it starts
+    # Magento creates the database connection while it starts (for its caches), and Magento_Catalog has plugins on it:
+    # the plugins of the suite's DI files still apply
+    Given the "Acme_Shop" module has the DI configuration for the "frontend" area:
+      """
+      <?xml version="1.0"?>
+      <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+          <type name="Magento\Framework\App\ResourceConnection">
+              <plugin name="acme_table_names" type="Acme\Shop\Plugin\TableNamePlugin"/>
+          </type>
+      </config>
+      """
+    And I have the class "Acme\Shop\Plugin\TableNamePlugin":
+      """
+      <?php
+
+      namespace Acme\Shop\Plugin;
+
+      use Magento\Framework\App\ResourceConnection;
+
+      class TableNamePlugin
+      {
+          public function afterGetTableName(ResourceConnection $subject, string $tableName): string
+          {
+              return $tableName;
+          }
+      }
+      """
+    And I have the test class "Acme\Shop\Test\OutOfStockPlugin":
+      """
+      <?php
+
+      namespace Acme\Shop\Test;
+
+      use Acme\Shop\Service\StockSourceInterface;
+
+      class OutOfStockPlugin
+      {
+          public function aroundQuantity(StockSourceInterface $subject, callable $proceed, string $sku): int
+          {
+              return 0;
+          }
+      }
+      """
+    And I have the DI file "features/bootstrap/di/test.xml":
+      """
+      <?xml version="1.0"?>
+      <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+          <type name="Acme\Shop\Service\StockSourceInterface">
+              <plugin name="acme_out_of_stock" type="Acme\Shop\Test\OutOfStockPlugin"/>
+          </type>
+      </config>
+      """
+    And I have the feature:
+      """
+      Feature: Stock indicator
+
+        Scenario: No stock
+          Then the stock indicator of "SKU-1" is "red"
+      """
+    When I run Behat
+    Then it should pass with "1 scenario (1 passed)"
+
   Scenario: Disabling a plugin
     Given I have the class "Acme\Shop\Plugin\WarehouseOfflinePlugin":
       """
