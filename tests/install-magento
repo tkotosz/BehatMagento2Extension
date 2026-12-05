@@ -11,7 +11,8 @@
 #                           module's di.xml is changed, so the compiled DI in generated/metadata no longer matches it:
 #                           the tests use that to check that the extension reads the di.xml files, not the compiled DI.
 #
-# The Magento version comes from MAGENTO_VERSION (default 2.4.9), as a version or a constraint like 2.4.7.*.
+# The Magento version comes from MAGENTO_VERSION (default 2.4.9), as a version or a constraint like 2.4.7.*, and the
+# Behat version from BEHAT_VERSION (default ^4.0, the newest Behat 4; CI also tests the lowest one, 4.0.0).
 # Magento's packages come from the Mage-OS mirror (https://mirror.mage-os.org/), which needs no access keys.
 # A project that already exists for the same version is kept.
 #
@@ -24,6 +25,9 @@ set -euo pipefail
 export COMPOSER_NO_BLOCKING=1
 
 MAGENTO_VERSION="${MAGENTO_VERSION:-2.4.9}"
+BEHAT_VERSION="${BEHAT_VERSION:-^4.0}"
+# what build/ was made for: a project made for other versions is replaced
+VERSIONS="Magento $MAGENTO_VERSION, Behat $BEHAT_VERSION"
 MIRROR="https://mirror.mage-os.org/"
 REPOSITORY_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD_DIR="$REPOSITORY_ROOT/build"
@@ -39,8 +43,8 @@ remove_compiled_project() {
 }
 
 install_project() {
-    if [[ -f "$PROJECT/.magento-version" && "$(cat "$PROJECT/.magento-version")" == "$MAGENTO_VERSION" ]]; then
-        echo "Keeping $PROJECT (Magento $MAGENTO_VERSION)"
+    if [[ -f "$PROJECT/.magento-version" && "$(cat "$PROJECT/.magento-version")" == "$VERSIONS" ]]; then
+        echo "Keeping $PROJECT ($VERSIONS)"
         return
     fi
 
@@ -60,7 +64,7 @@ install_project() {
     composer config repositories.extension \
         '{"type": "path", "url": "../..", "options": {"symlink": true, "versions": {"bex/behat-magento2-extension": "3.0.x-dev"}}}'
     composer require --dev --no-interaction --no-progress --update-with-all-dependencies \
-        behat/behat:^4.0 bex/behat-magento2-extension:3.0.x-dev
+        "behat/behat:$BEHAT_VERSION" bex/behat-magento2-extension:3.0.x-dev
 
     # Mink, for the scenarios about Mink (tagged @mink). Its Behat 4 extension (friends-of-behat/mink-extension 3) needs
     # Symfony 7.4 or newer, so not with Magento 2.4.7 (Symfony 6.4): there, those scenarios are skipped (see behat.php)
@@ -70,7 +74,7 @@ install_project() {
         echo "Mink could not be installed: the @mink scenarios will be skipped"
     fi
 
-    echo "$MAGENTO_VERSION" > .magento-version
+    echo "$VERSIONS" > .magento-version
     cd "$REPOSITORY_ROOT"
 }
 
@@ -124,7 +128,7 @@ return [
 PHP
     chmod -R a-w generated
 
-    echo "$MAGENTO_VERSION" > .magento-version
+    echo "$VERSIONS" > .magento-version
     cd "$REPOSITORY_ROOT"
 }
 

@@ -12,9 +12,14 @@ on:
 permissions:
   contents: read
 
+# a new push to a branch or pull request cancels its runs that are still going
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   tests:
-    name: Magento ${{ matrix.magento }}, PHP ${{ matrix.php }}
+    name: Magento ${{ matrix.magento }}, PHP ${{ matrix.php }}${{ matrix.behat && format(', Behat {0}', matrix.behat) || '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -32,9 +37,14 @@ jobs:
             php: '8.4'
           - magento: '2.4.9'
             php: '8.5'
+          # the lowest Behat version composer.json allows
+          - magento: '2.4.9'
+            php: '8.5'
+            behat: '4.0.0'
     env:
       # the latest patch release of the line
       MAGENTO_VERSION: ${{ matrix.magento }}.*
+      BEHAT_VERSION: ${{ matrix.behat || '^4.0' }}
       COMPOSER_CACHE_DIR: ${{ github.workspace }}/build/composer-cache
     steps:
       - uses: actions/checkout@v7
@@ -54,7 +64,8 @@ jobs:
         uses: actions/cache@v6
         with:
           path: build/composer-cache
-          key: composer-magento-${{ matrix.magento }}-php-${{ matrix.php }}-${{ github.run_id }}
+          # saved again only when the dependencies can change; the weekly run picks up new releases through restore-keys
+          key: composer-magento-${{ matrix.magento }}-php-${{ matrix.php }}-${{ hashFiles('composer.json', 'tests/install-magento') }}
           restore-keys: composer-magento-${{ matrix.magento }}-php-${{ matrix.php }}-
 
       - name: Install dependencies
