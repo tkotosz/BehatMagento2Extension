@@ -64,6 +64,39 @@ Magento:
   arguments, `getBaseUrl()` gives the unsecure link URL here, because the test process has no secure request: often an
   `http://` URL that redirects, and an HTTP client follows a redirect of a POST request with a GET, without the query.
 
+### From a container of a local Docker environment
+
+When the tests run in a container (like the PHP container of a local Docker environment), the store's host name often
+leads nowhere: inside the container it isn't the web server. Three things make the same URL as in the browser work:
+
+- **A network alias.** Give the container in front of Magento (the web server or proxy) the store's host name as an
+  alias on the Docker network, in `docker-compose.yml`:
+
+  ```yaml
+  proxy:
+    networks:
+      default: # the network the tests' container is on too
+        aliases:
+          - magento.localhost
+  ```
+
+- **No curl for `.localhost` names.** curl, and so Guzzle's default handler, answers any name ending in `.localhost`
+  with `127.0.0.1` without asking the network's DNS. PHP's own streams do ask it: create the client with Guzzle's
+  `StreamHandler`.
+- **The local certificate authority.** A local HTTPS certificate comes from an authority only your machine trusts:
+  give its root certificate to Guzzle's `verify` option.
+
+```php
+use GuzzleHttp\Client;
+use GuzzleHttp\Handler\StreamHandler;
+use GuzzleHttp\HandlerStack;
+
+$http = new Client([
+    'handler' => HandlerStack::create(new StreamHandler()),
+    'verify' => 'caddy-root.crt', // the root certificate of the local authority
+]);
+```
+
 ## A scenario
 
 ```gherkin
