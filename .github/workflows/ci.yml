@@ -91,3 +91,21 @@ jobs:
 
       - name: Run PHPStan
         run: bin/phpstan --no-progress
+
+  docs:
+    name: Documentation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Install Sphinx
+        run: pip install -r docs/requirements.txt
+
+      # the same strict build as on Read the Docs: a warning (like a broken link to another page) fails it
+      - name: Build the documentation
+        run: sphinx-build -W --keep-going docs docs/_build/html

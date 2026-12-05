@@ -9,3 +9,6 @@
 
 # Magento projects the tests run against (made by tests/install-magento)
 /build
+
+# Documentation build output
+/docs/_build

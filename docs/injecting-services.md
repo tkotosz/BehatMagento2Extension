@@ -1,0 +1,97 @@
+# Injecting services
+
+The extension's service container uses class and interface names as service ids. Magento's object manager creates the
+services, so they follow the DI configuration of the suite's area and override areas: preferences, constructor
+arguments, virtual types and plugins.
+
+## Context constructors
+
+```php
+use Behat\Behat\Context\Context;
+use Magento\Catalog\Api\ProductRepositoryInterface;
+
+class FeatureContext implements Context
+{
+    public function __construct(private readonly ProductRepositoryInterface $productRepository)
+    {
+    }
+}
+```
+
+With `'autowire' => true`, Behat fills in the constructor. Without it, list the services in the configuration, with an
+`@` in front:
+
+```php
+(new Suite('default', ['services' => '@bex_magento2.service_container']))
+    ->addContext(FeatureContext::class, ['@Magento\Catalog\Api\ProductRepositoryInterface'])
+```
+
+## Step arguments
+
+With `'autowire' => true`, a step can also ask for services, after the arguments that come from the step text:
+
+```php
+#[When('I export the stock of :sku')]
+public function iExportTheStockOf(string $sku, StockExporter $stockExporter): void
+{
+    $stockExporter->export($sku);
+}
+```
+
+## Transformations
+
+The same works in transformations:
+
+```php
+#[Transform(':product')]
+public function productFromSku(string $sku, ProductRepositoryInterface $productRepository): ProductInterface
+{
+    return $productRepository->get($sku);
+}
+```
+
+## Helper classes
+
+Any class works, not just the ones in the DI configuration: the object manager fills in its constructor. So a helper
+class in `features/bootstrap` can take Magento services in its constructor, and your contexts can take the helper,
+with no configuration:
+
+```php
+class PriceAssertions
+{
+    public function __construct(private readonly PriceFormatterInterface $priceFormatter)
+    {
+    }
+
+    public function assertShownAs(float $price, string $text): void
+    {
+        // ...
+    }
+}
+
+class FeatureContext implements Context
+{
+    public function __construct(private readonly PriceAssertions $priceAssertions)
+    {
+    }
+}
+```
+
+Classes that Magento generates, like factories (`ProductFactory`) and proxies, work too.
+
+## One instance per scenario
+
+Within a scenario, every injection of a service gets the same instance: the context constructor, all steps and the
+services that Magento creates for your code. Magento's object manager keeps one shared instance of each service, like
+in the application. So a test double that one step sets up is the one your code uses in the next step (see
+[Areas and test doubles](areas-and-test-doubles.md#test-doubles-in-steps)).
+
+The next scenario gets a new object manager and new instances (see [Isolation](isolation.md)).
+
+## When Magento can't create a service
+
+Behat stops the scenario with Magento's reason, for example for an interface without a preference:
+
+```text
+Magento could not create "Acme\Shop\Service\TaxCalculatorInterface": ...
+```
