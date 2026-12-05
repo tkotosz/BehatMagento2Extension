@@ -36,7 +36,7 @@ plugin from the suite's DI files, or the factory of a test double. That also wor
 
 Magento's caches also go to the cache folder, as files, even when `app/etc/env.php` keeps them elsewhere, like in Redis:
 the tests' cache entries never mix with the application's. Which cache types are on still comes from `env.php`
-(without one, none are: see [No database needed](#no-database-needed)).
+(without one, all of them are on: see [No database needed](#no-database-needed)).
 
 You never need to clean them. When Behat starts, the extension takes a fingerprint of everything the DI configuration
 is made of: `app/etc/config.php`, `app/etc/env.php`, `app/etc/di.xml`, the `di.xml`, `module.xml` and
@@ -80,34 +80,10 @@ The extension needs Magento's code and `app/etc/config.php`, not an installed Ma
 replace the database (see [Areas and test doubles](areas-and-test-doubles.md)) run without a database, search engine or
 `app/etc/env.php`. That's handy in CI and right after building an image.
 
-Without an `app/etc/env.php`, though, all of Magento's cache types are off, so every scenario reads and merges the whole
-DI configuration again. On a full Magento 2.4.9 project, a suite of 11 scenarios took 2.5 minutes that way, instead of
-10 seconds (under a second once the cache is filled). An `env.php` that only turns the cache types on is enough; the
-extension keeps the caches in its cache folder, as files:
+Without an `app/etc/env.php`, Magento has all of its cache types off, so every scenario would read and merge the whole
+DI configuration again: on a full Magento 2.4.9 project, a suite of 11 scenarios took 2.5 minutes that way, instead of
+10 seconds (under a second once the cache is filled). So for a project without `env.php`, the extension turns all cache
+types on for the tests (it doesn't write an `env.php`).
 
-```php
-<?php
-
-return [
-    'cache_types' => [
-        'config' => 1,
-        'layout' => 1,
-        'block_html' => 1,
-        'collections' => 1,
-        'reflection' => 1,
-        'db_ddl' => 1,
-        'compiled_config' => 1,
-        'eav' => 1,
-        'customer_notification' => 1,
-        'config_integration' => 1,
-        'config_integration_api' => 1,
-        'graphql_query_resolver_result' => 1,
-        'full_page' => 1,
-        'config_webservice' => 1,
-        'translate' => 1,
-    ],
-];
-```
-
-In CI, copy such a file to `app/etc/env.php` before running Behat (keep it outside `app/etc`, which is usually
-ignored by Git).
+A project with an `env.php` keeps its own `cache_types`. When they turn off one of the cache types that keep the DI
+configuration (`config`, `reflection`, `compiled_config`), Behat shows a warning, because the tests are then slow.

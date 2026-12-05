@@ -38,6 +38,15 @@ final class ObjectManagerBuilder
     private ?CacheFolder $cacheFolder = null;
 
     /**
+     * The cache_types setting for a project without app/etc/env.php (false: not worked out yet)
+     *
+     * @var array<string, int>|null|false
+     */
+    private array|null|false $cacheTypesWithoutEnvPhp = false;
+
+    private bool $cacheWarningShown = false;
+
+    /**
      * @param string $basePath the folder of the Behat configuration: the DI files of the suites are relative to it
      * @param string $cacheFolderPath the folder for the files Magento writes while the tests run (see CacheFolder)
      * @param BehatServices $behatServices the services of Behat and its extensions (see TestObjectManager)
@@ -53,6 +62,7 @@ final class ObjectManagerBuilder
     public function prepare(SuiteSettings $settings): DiConfiguration
     {
         $this->loadBootstrap();
+        $this->warnWhenDiCachesAreOff();
 
         // A separate object manager reads the configuration, so the services it creates while reading (like the
         // configuration cache and the XML reader) don't exist yet when the configuration is applied to a new one
@@ -130,9 +140,12 @@ final class ObjectManagerBuilder
             $params[MinkParameters::INIT_PARAMETER] = $minkParameters->toArray();
         }
         // Magento's caches in files, in the cache folder, even when app/etc/env.php puts them elsewhere (like Redis):
-        // the tests' cache entries never mix with the application's. Which cache types are on still comes from env.php.
+        // the tests' cache entries never mix with the application's. Which cache types are on still comes from env.php;
+        // without env.php, all of them are on (see CacheTypes).
+        $cacheTypes = $this->cacheTypesWithoutEnvPhp();
         $params[ObjectManagerFactory::INIT_PARAM_DEPLOYMENT_CONFIG] = array_replace(
             ['cache' => ['frontend' => []]],
+            $cacheTypes !== null ? ['cache_types' => $cacheTypes] : [],
             is_array($params[ObjectManagerFactory::INIT_PARAM_DEPLOYMENT_CONFIG] ?? null) ? $params[ObjectManagerFactory::INIT_PARAM_DEPLOYMENT_CONFIG] : []
         );
         $factory = new DeveloperObjectManagerFactory(
@@ -325,6 +338,43 @@ final class ObjectManagerBuilder
         })($this->bootstrapPath);
 
         $this->bootstrapLoaded = true;
+    }
+
+    /**
+     * @return array<string, int>|null
+     */
+    private function cacheTypesWithoutEnvPhp(): ?array
+    {
+        if ($this->cacheTypesWithoutEnvPhp === false) {
+            $this->cacheTypesWithoutEnvPhp = (new CacheTypes($this->rootDir()))->forProjectWithoutEnvPhp();
+        }
+
+        return $this->cacheTypesWithoutEnvPhp;
+    }
+
+    /**
+     * Once per run: a warning when the project's app/etc/env.php turns off the cache types that keep the DI
+     * configuration, which makes every scenario slow
+     */
+    private function warnWhenDiCachesAreOff(): void
+    {
+        if ($this->cacheWarningShown) {
+            return;
+        }
+
+        $this->cacheWarningShown = true;
+        $off = (new CacheTypes($this->rootDir()))->diCacheTypesOffInEnvPhp();
+        if ($off === []) {
+            return;
+        }
+
+        fwrite(STDERR, sprintf(
+            "Warning: these Magento cache types are off in app/etc/env.php: %s. Every scenario then reads the whole DI "
+            . "configuration again, so the tests are slow. Turn them on in app/etc/env.php (cache_types), for example "
+            . "with: bin/magento cache:enable %s\n",
+            implode(', ', $off),
+            implode(' ', $off)
+        ));
     }
 
     private function cacheFolder(): CacheFolder
