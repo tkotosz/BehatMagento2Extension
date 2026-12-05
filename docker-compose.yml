@@ -2,7 +2,7 @@
 #   docker compose run --rm php composer update
 #   docker compose run --rm php tests/install-magento
 #   docker compose run --rm php bin/behat
-#   PHP_VERSION=8.3 MAGENTO_VERSION=2.4.8 docker compose run --rm php tests/install-magento
+#   PHP_VERSION=8.3 MAGENTO_VERSION=2.4.8.* docker compose run --rm php tests/install-magento
 services:
   php:
     build:

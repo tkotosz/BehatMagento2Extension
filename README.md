@@ -75,9 +75,11 @@ Its source is in [docs/](docs/), Markdown pages built with Sphinx.
 Development
 -----------
 
-The tests run Behat with this extension on small Magento projects, without a database. They need Magento's code,
-installed by `tests/install-magento` into `build/` from the [Mage-OS mirror](https://mirror.mage-os.org/) (no access
-keys needed).
+You only need Docker. The tests run Behat with this extension on small Magento projects, without a database. They need
+Magento's code, which `tests/install-magento` installs into `build/` from the [Mage-OS mirror](https://mirror.mage-os.org/)
+(no access keys needed; the first install takes a few minutes, later ones reuse Composer's cache in `build/`).
+
+By default it's Magento 2.4.9 on PHP 8.5:
 
 ```bash
 docker compose run --rm php composer update
@@ -86,11 +88,30 @@ docker compose run --rm php bin/behat
 docker compose run --rm php bin/phpstan
 ```
 
+One feature, or the scenarios whose name contains a text:
+
+```bash
+docker compose run --rm php bin/behat features/areas.feature
+docker compose run --rm php bin/behat --name="An area that does not exist"
+```
+
+Another Magento line: set both versions for all the commands, as each PHP version has its own image, and the
+dependencies are installed for it:
+
+```bash
+export PHP_VERSION=8.3 MAGENTO_VERSION=2.4.8.*
+docker compose run --rm php composer update
+docker compose run --rm php tests/install-magento
+docker compose run --rm php bin/behat
+```
+
+`tests/install-magento` replaces the Magento projects in `build/` when the version changes. The supported combinations
+are the ones in `.github/workflows/ci.yml`. On Magento 2.4.7 the scenarios tagged `@mink` are skipped: Behat 4's
+MinkExtension needs Symfony 7.4, and Magento 2.4.7 uses 6.4.
+
 The documentation, built into `docs/_build/html`:
 
 ```bash
-docker run --rm -v "$PWD":/app -w /app python:3.13-slim sh -c \
-  'pip install -q -r docs/requirements.txt && sphinx-build -W --keep-going docs docs/_build/html'
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/app -w /app python:3.13-slim sh -c \
+  'pip install -q --user -r docs/requirements.txt && python -m sphinx -W --keep-going docs docs/_build/html'
 ```
-
-Another Magento line: `PHP_VERSION=8.3 MAGENTO_VERSION=2.4.8.* docker compose run --rm php tests/install-magento`.
