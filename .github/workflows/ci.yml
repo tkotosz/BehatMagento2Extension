@@ -63,10 +63,10 @@ jobs:
       - name: Install the Magento projects the tests run against
         run: tests/install-magento
 
-      - name: Show the Magento, Behat and Symfony versions
+      - name: Show the Magento, Behat, Symfony and Mink versions
         run: |
           cd build/magento
-          composer show magento/product-community-edition behat/behat symfony/dependency-injection | grep -E '^(name|versions)'
+          composer show | grep -E '^(magento/product-community-edition|behat/behat|symfony/dependency-injection|friends-of-behat/mink-extension) '
 
       - name: Run the tests
         run: bin/behat --no-interaction --format=progress
