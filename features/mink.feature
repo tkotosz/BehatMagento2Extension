@@ -114,6 +114,78 @@ Feature: Mink
     When I run Behat
     Then it should pass with "3 scenarios (3 passed)"
 
+  Scenario: Mink's parameters
+    Given I have the test class "Acme\Test\ShopUrls":
+      """
+      <?php
+
+      namespace Acme\Test;
+
+      use Bex\Behat\Magento2Extension\Mink\MinkParameters;
+
+      class ShopUrls
+      {
+          public function __construct(private readonly MinkParameters $minkParameters)
+          {
+          }
+
+          public function cart(): string
+          {
+              return $this->minkParameters['base_url'] . '/checkout/cart';
+          }
+      }
+      """
+    And I have the context:
+      """
+      <?php
+
+      use Acme\Test\ShopUrls;
+      use Behat\Behat\Context\Context;
+      use Behat\Mink\Mink;
+      use Behat\MinkExtension\Context\MinkAwareContext;
+      use Behat\Step\Then;
+      use Bex\Behat\Magento2Extension\Mink\MinkParameters;
+
+      class FeatureContext implements Context, MinkAwareContext
+      {
+          private array $parametersOfBehat;
+
+          public function __construct(private readonly MinkParameters $minkParameters, private readonly ShopUrls $urls)
+          {
+          }
+
+          public function setMink(Mink $mink): void
+          {
+          }
+
+          public function setMinkParameters(array $parameters): void
+          {
+              $this->parametersOfBehat = $parameters;
+          }
+
+          #[Then('the context and the helper get Mink\'s parameters')]
+          public function theContextAndTheHelperGetMinksParameters(): void
+          {
+              if ($this->minkParameters->toArray() !== $this->parametersOfBehat) {
+                  throw new RuntimeException('Not the Mink parameters of Behat');
+              }
+
+              if ($this->minkParameters['base_url'] !== 'http://shop.test' || $this->urls->cart() !== 'http://shop.test/checkout/cart') {
+                  throw new RuntimeException('Not the configured base_url');
+              }
+          }
+      }
+      """
+    And I have the feature:
+      """
+      Feature: Browsing
+
+        Scenario: Parameters
+          Then the context and the helper get Mink's parameters
+      """
+    When I run Behat
+    Then it should pass with "1 scenario (1 passed)"
+
   Scenario: Behat's other objects are left to Behat
     Given I have the context:
       """
