@@ -150,4 +150,4 @@ Next to the tests: Behat autoloads the classes in `features/bootstrap`, and name
 manager creates them like any other class.
 
 Classes Magento generates for test doubles, like a factory or an interceptor, are written to the extension's work
-folder, never into your project (see [Nothing is written into the project](built-projects.md#nothing-is-written-into-the-project)).
+folder, never into your project (see [Generated classes and caches stay out of the project](built-projects.md#generated-classes-and-caches-stay-out-of-the-project)).

@@ -334,6 +334,17 @@ class FeatureContext implements Context
         }
     }
 
+    #[Then('the Magento project\'s log :file contains :text')]
+    public function theMagentoProjectsLogContains(string $file, string $text): void
+    {
+        $path = $this->workingDirectory . '/var/log/' . $file;
+        $content = is_file($path) ? file_get_contents($path) : false;
+
+        if ($content === false || !str_contains($content, $text)) {
+            throw new RuntimeException(sprintf('The log %s does not contain "%s".', $path, $text));
+        }
+    }
+
     #[Then('I should not see the message :message')]
     public function iShouldNotSeeTheMessage(string $message): void
     {

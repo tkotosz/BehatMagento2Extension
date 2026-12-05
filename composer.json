@@ -19,7 +19,6 @@
         "magento/framework": "^103.0.7",
         "psr/container": "^1.1 || ^2.0",
         "symfony/config": "^5.4 || ^6.4 || ^7.0 || ^8.0",
-        "symfony/console": "^5.4 || ^6.4 || ^7.0 || ^8.0",
         "symfony/dependency-injection": "^5.4 || ^6.4 || ^7.0 || ^8.0",
         "symfony/event-dispatcher": "^5.4 || ^6.4 || ^7.0 || ^8.0"
     },

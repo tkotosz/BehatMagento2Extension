@@ -70,7 +70,7 @@ suite lists, so the overrides live with the tests:
 - **Compiled DI is no longer used.** The DI configuration always comes from the di.xml files (see
   [Built projects and CI](built-projects.md)).
 - **Plugins in the test DI files work**, also on classes that have no other plugins.
-- **Nothing is written into the project anymore.** Generated classes, caches and logs of the tests go to a cache folder
+- **Generated classes and caches stay out of the project.** The tests' generated classes and caches go to a cache folder
   outside the project, and no cache needs cleaning (see [Built projects and CI](built-projects.md)).
 
 ## Removed

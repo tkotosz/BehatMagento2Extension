@@ -16,7 +16,6 @@ use Magento\Framework\Interception\Config\Config as InterceptionConfig;
 use Magento\Framework\Interception\ObjectManager\ConfigInterface as InterceptionObjectManagerConfig;
 use Magento\Framework\Interception\PluginList\PluginList;
 use Magento\Framework\Interception\PluginListGenerator;
-use Magento\Framework\Logger\Handler\Base as LogHandler;
 use Magento\Framework\ObjectManager\Config\Reader\Dom as DiXmlReader;
 use Magento\Framework\ObjectManager\ConfigLoaderInterface;
 use Magento\Framework\ObjectManager\ConfigInterface as ObjectManagerConfig;
@@ -99,12 +98,6 @@ final class ObjectManagerBuilder
                     'files' => $config->testDiFiles,
                 ],
             ],
-            // Magento's log files (system.log, exception.log, debug.log, and the ones of handlers built on the same
-            // base class) are <filePath><fileName>; without filePath they go to the project's var/log. The trailing
-            // slash is needed: Magento strips the leading slash of a fileName given as an argument (in di.xml)
-            LogHandler::class => [
-                'arguments' => ['filePath' => $this->cacheFolder()->path() . '/'],
-            ],
         ]);
 
         if ($config->areaConfig !== []) {
@@ -123,18 +116,6 @@ final class ObjectManagerBuilder
         }
 
         return $objectManager;
-    }
-
-    /**
-     * The folder of Magento's logs during the tests (in the cache folder), or null before Magento was started
-     */
-    public function logFolder(): ?string
-    {
-        if (!$this->bootstrapLoaded) {
-            return null;
-        }
-
-        return $this->cacheFolder()->path() . '/var/log';
     }
 
     private function create(): ObjectManagerInterface

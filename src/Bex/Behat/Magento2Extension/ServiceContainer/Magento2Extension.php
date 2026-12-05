@@ -5,13 +5,11 @@ declare(strict_types=1);
 namespace Bex\Behat\Magento2Extension\ServiceContainer;
 
 use Behat\Behat\HelperContainer\ServiceContainer\HelperContainerExtension;
-use Behat\Testwork\Cli\ServiceContainer\CliExtension;
 use Behat\Testwork\EventDispatcher\ServiceContainer\EventDispatcherExtension;
 use Behat\Testwork\ServiceContainer\Extension;
 use Behat\Testwork\ServiceContainer\ExtensionManager;
 use Behat\Testwork\Suite\Exception\SuiteConfigurationException;
 use Bex\Behat\Magento2Extension\HelperContainer\MagentoServiceContainer;
-use Bex\Behat\Magento2Extension\Listener\MagentoLogReport;
 use Bex\Behat\Magento2Extension\Listener\ObjectManagerLifecycle;
 use Bex\Behat\Magento2Extension\Magento\ObjectManagerBuilder;
 use Bex\Behat\Magento2Extension\Magento\ObjectManagerHolder;
@@ -42,7 +40,6 @@ final class Magento2Extension implements Extension
 
     private const OBJECT_MANAGER_LIFECYCLE_ID = 'bex_magento2.object_manager_lifecycle';
 
-    private const MAGENTO_LOG_REPORT_ID = 'bex_magento2.magento_log_report';
 
     public function getConfigKey(): string
     {
@@ -66,7 +63,7 @@ final class Magento2Extension implements Extension
                 ->end()
                 ->scalarNode('cache_dir')
                     ->info(
-                        'Folder for the files Magento writes while the tests run (generated classes, caches, logs), '
+                        'Folder for the files Magento writes while the tests run (generated classes, caches), '
                         . 'relative to the folder of the Behat configuration. Default: behat-magento2-extension in the '
                         . 'system temp folder'
                     )
@@ -108,13 +105,6 @@ final class Magento2Extension implements Extension
         ]);
         $lifecycle->addTag(EventDispatcherExtension::SUBSCRIBER_TAG);
         $container->setDefinition(self::OBJECT_MANAGER_LIFECYCLE_ID, $lifecycle);
-
-        $logReport = new Definition(MagentoLogReport::class, [
-            new Reference(self::OBJECT_MANAGER_BUILDER_ID),
-            new Reference(CliExtension::OUTPUT_ID),
-        ]);
-        $logReport->addTag(EventDispatcherExtension::SUBSCRIBER_TAG);
-        $container->setDefinition(self::MAGENTO_LOG_REPORT_ID, $logReport);
 
         // Behat requires helper containers not to be shared: it asks for one each time it builds a scenario's contexts
         $serviceContainer = new Definition(MagentoServiceContainer::class, [new Reference(self::OBJECT_MANAGER_HOLDER_ID)]);

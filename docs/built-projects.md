@@ -11,12 +11,12 @@ interception lists. That means:
 - Out-of-date compiled DI on your machine doesn't affect the tests.
 - The suite's DI files work on a built project without compiling them.
 
-## Nothing is written into the project
+## Generated classes and caches stay out of the project
 
-While the tests run, Magento writes files: classes it generates, caches, logs, sessions, temporary files. The extension
-points all of these to a cache folder outside the project, like Magento's own integration tests do with their sandbox.
-So nothing the tests make ends up in the project, or in an image built from it after running the tests, and the
-project's `generated` folder can be read-only.
+While the tests run, Magento writes files: classes it generates, caches, sessions, temporary files. The extension
+points these to a cache folder outside the project, like Magento's own integration tests do with their sandbox. So
+none of them end up in the project, or in an image built from it after running the tests, and the project's
+`generated` folder can be read-only. Only Magento's logs stay in the project (see below).
 
 Classes Magento generates are:
 
@@ -56,33 +56,16 @@ behat-magento2-extension/
 └── 1919cd6e…/                  one folder per Magento project
     └── 70607cdc…/              one folder per DI fingerprint
         ├── generated/code/     classes Magento generated for the tests
-        └── var/                caches, and Magento's logs (var/log) of the test runs
+        └── var/                Magento's caches
 ```
 
 Deleting the cache folder is always safe: the next run makes a new one.
 
 ### Magento's logs
 
-Magento's log files of the test runs are in the cache folder too, in `var/log`, not in the project's `var/log`. That
-covers Magento's own (`system.log`, `exception.log`, `debug.log`) and your modules' log files built on Magento's
-`Magento\Framework\Logger\Handler\Base`, the usual way: a handler class extending it, or a virtual type of it in
-`di.xml` with a `fileName` argument. So you don't have to look for them: when Magento wrote to its logs during a run, Behat ends with where they
-are:
-
-```text
-Magento wrote to its logs during this run:
-  /tmp/behat-magento2-extension/1919cd6e…/70607cdc…/var/log/system.log
-```
-
-Log handlers that aren't built on Magento's base class, like a Monolog `StreamHandler` given a path of its own, write
-wherever they are configured to: often the project's `var/log`.
-
-Delete it after changing the constructor of a class whose factory, proxy or interceptor is already in there: like
-Magento's developer mode, the extension doesn't regenerate an existing class.
-
-The same goes for classes in the project's own `generated/code`, which come first: if it holds extension attribute
-classes from before you changed an `extension_attributes.xml`, the tests use those, as Magento itself would. Run
-`setup:di:compile` again, or empty `generated/code`.
+Magento's logs of the test runs go to the project's `var/log`, as usual, so you find them where you always look.
+`var` is usually not part of a deployed build anyway: it's a writable folder, often mounted and shared between
+servers.
 
 ## No database needed
 

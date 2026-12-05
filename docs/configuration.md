@@ -15,7 +15,7 @@ The extension has two options. Both are paths: relative paths start from the fol
 | Option | Default | Meaning |
 |---|---|---|
 | `bootstrap` | `app/bootstrap.php` | Magento's `app/bootstrap.php`. |
-| `cache_dir` | `behat-magento2-extension` in the system temp folder (usually `/tmp`) | The cache folder: where Magento writes its generated classes, caches and logs while the tests run (see [Built projects and CI](built-projects.md#where-it-is)). |
+| `cache_dir` | `behat-magento2-extension` in the system temp folder (usually `/tmp`) | The cache folder: where Magento writes its generated classes and caches while the tests run (see [Built projects and CI](built-projects.md#where-it-is)). |
 
 When the bootstrap file doesn't exist, Behat stops with:
 

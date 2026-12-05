@@ -11,7 +11,10 @@ use RecursiveIteratorIterator;
 use SplFileInfo;
 
 /**
- * The folder Magento writes to while the tests run: generated classes, caches, logs, sessions, temporary files
+ * The folder Magento writes to while the tests run: generated classes, caches, sessions, temporary files
+ *
+ * Magento's logs stay in the project's var/log, where developers look for them (var is usually a writable mount,
+ * not part of a deployed build).
  *
  * Like the sandbox of Magento's integration tests, it's outside the project: nothing the tests make ends up in the
  * project, or in an image built from it, and the project's own generated folder can stay read-only. Classes that are
@@ -53,7 +56,6 @@ final class CacheFolder
             DirectoryList::GENERATED_CODE => [DirectoryList::PATH => $path . '/generated/code'],
             DirectoryList::VAR_DIR => [DirectoryList::PATH => $var],
             DirectoryList::CACHE => [DirectoryList::PATH => $var . '/cache'],
-            DirectoryList::LOG => [DirectoryList::PATH => $var . '/log'],
             DirectoryList::SESSION => [DirectoryList::PATH => $var . '/session'],
             DirectoryList::TMP => [DirectoryList::PATH => $var . '/tmp'],
             DirectoryList::UPLOAD => [DirectoryList::PATH => $var . '/upload'],
@@ -63,10 +65,7 @@ final class CacheFolder
         ];
     }
 
-    /**
-     * The folder of the current DI fingerprint; needs Magento's components to be registered (see magentoDirectories())
-     */
-    public function path(): string
+    private function path(): string
     {
         if ($this->path === null) {
             $projectFolder = $this->baseFolder . '/' . sha1($this->projectRoot);
