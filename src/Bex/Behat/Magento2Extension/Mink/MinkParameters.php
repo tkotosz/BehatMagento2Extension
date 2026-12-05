@@ -18,11 +18,25 @@ use LogicException;
 final class MinkParameters implements ArrayAccess
 {
     /**
+     * Name under which Magento's object manager gets the Mink parameters at startup, for di.xml arguments of the type
+     * init_parameter: <argument name="minkParameters" xsi:type="init_parameter">Bex\Behat\Magento2Extension\Mink\MinkParameters::INIT_PARAMETER</argument>
+     */
+    public const INIT_PARAMETER = 'bex_magento2_mink_parameters';
+
+    /**
      * @param array<string, mixed> $parameters
      */
     public function __construct(
         private readonly array $parameters,
     ) {
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(): array
+    {
+        return $this->parameters;
     }
 
     public function offsetExists(mixed $offset): bool

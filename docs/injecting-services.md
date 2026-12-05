@@ -148,9 +148,29 @@ configuration of the MinkExtension (`base_url`, the sessions, ...), read-only, l
 ## Page objects
 
 The page objects of [friends-of-behat/page-object-extension](https://github.com/FriendsOfBehat/PageObjectExtension)
-(`Page`, `Element`) work with Mink's session and parameters from above. Their constructor takes
-`array|\ArrayAccess $minkParameters`, which isn't a class, so Magento can't fill it in. Give your pages and elements a
-small base class whose constructor names the classes:
+(`Page`, `Element`) work with Mink's session and parameters from above. Their constructor is
+`__construct(Session $session, array|\ArrayAccess $minkParameters = [])`. The session is a class, so Magento fills it in.
+The Mink parameters aren't a single class, so Magento can't, and they need wiring once, in one of two ways.
+
+**In the suite's DI file**, like Sylius wires its pages in Symfony's configuration. `init_parameter` is the type
+Magento's DI has for arguments without a class; the extension gives Magento the Mink parameters under this name:
+
+```xml
+<type name="FriendsOfBehat\PageObjectExtension\Page\Page">
+    <arguments>
+        <argument name="minkParameters" xsi:type="init_parameter">Bex\Behat\Magento2Extension\Mink\MinkParameters::INIT_PARAMETER</argument>
+    </arguments>
+</type>
+<type name="FriendsOfBehat\PageObjectExtension\Element\Element">
+    <arguments>
+        <argument name="minkParameters" xsi:type="init_parameter">Bex\Behat\Magento2Extension\Mink\MinkParameters::INIT_PARAMETER</argument>
+    </arguments>
+</type>
+```
+
+Magento passes a class's arguments down to its subclasses, so this covers all your pages and elements.
+
+**Or with a base class** whose constructor names the classes, in plain PHP:
 
 ```php
 use Behat\Mink\Session;
@@ -166,9 +186,10 @@ abstract class ShopPage extends Page
 }
 ```
 
-The same for `Element`. Then your pages (`class ProductPage extends ShopPage`) can be injected like any other class,
-into contexts, steps and other classes, with no configuration, and they can take Magento services in their constructor
-too.
+The same for `Element`, and your pages extend it (`class ProductPage extends ShopPage`).
+
+Either way, pages and elements can be injected like any other class, into contexts, steps and other classes, and they
+can take Magento services in their constructor too.
 
 ## When Magento can't create a service
 

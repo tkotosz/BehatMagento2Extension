@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Bex\Behat\Magento2Extension\Magento;
 
+use Bex\Behat\Magento2Extension\Mink\MinkParameters;
 use Magento\Framework\App\Area;
 use Magento\Framework\App\AreaList;
 use Magento\Framework\App\Bootstrap;
@@ -131,6 +132,12 @@ final class ObjectManagerBuilder
             $this->cacheFolder()->magentoDirectories(),
             is_array($params[Bootstrap::INIT_PARAM_FILESYSTEM_DIR_PATHS] ?? null) ? $params[Bootstrap::INIT_PARAM_FILESYSTEM_DIR_PATHS] : []
         );
+        // with Behat's MinkExtension, its configuration, for di.xml arguments of the type init_parameter
+        if ($this->behatServices->hasClass(MinkParameters::class)) {
+            $minkParameters = $this->behatServices->getByClass(MinkParameters::class);
+            assert($minkParameters instanceof MinkParameters);
+            $params[MinkParameters::INIT_PARAMETER] = $minkParameters->toArray();
+        }
         // Magento's caches in files, in the cache folder, even when app/etc/env.php puts them elsewhere (like Redis):
         // the tests' cache entries never mix with the application's. Which cache types are on still comes from env.php.
         $params[ObjectManagerFactory::INIT_PARAM_DEPLOYMENT_CONFIG] = array_replace(
