@@ -7,5 +7,5 @@
 # Installed Composer packages versions
 /composer.lock
 
-# documentation local build directory
-docs/_build
+# Magento projects the tests run against (made by tests/install-magento)
+/build

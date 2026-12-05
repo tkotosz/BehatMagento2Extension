@@ -1,108 +1,93 @@
-name: "CI"
+name: CI
 
 on:
-  pull_request:
   push:
-    branches:
-      - "master"
-      - "2.x"
-      - "3.x"
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+  # Weekly run, to notice when a new Magento, Behat or Symfony release breaks the extension
+  schedule:
+    - cron: '0 1 * * 6'
+
+permissions:
+  contents: read
 
 jobs:
-  behat:
-    name: "Acceptance Tests"
-
-    runs-on: "ubuntu-latest"
-
+  tests:
+    name: Magento ${{ matrix.magento }}, PHP ${{ matrix.php }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # every Magento line Adobe still supports, on the PHP versions Adobe supports it on
+        include:
+          - magento: '2.4.7'
+            php: '8.2'
+          - magento: '2.4.7'
+            php: '8.3'
+          - magento: '2.4.8'
+            php: '8.3'
+          - magento: '2.4.8'
+            php: '8.4'
+          - magento: '2.4.9'
+            php: '8.5'
     env:
-      M2_INSTANCE_ROOT_DIR: ${{ github.workspace }}/magento
-
-    services:
-      mysql:
-        image: mariadb:10.6
-        env:
-          MYSQL_USER: magento
-          MYSQL_PASSWORD: magento
-          MYSQL_DATABASE: magentodb
-          MYSQL_ROOT_PASSWORD: root
-        ports:
-          - 3306:3306
-        options: --tmpfs /tmp:rw --tmpfs /var/lib/mysql:rw --health-cmd="mysqladmin ping"
-
-      opensearch:
-        image: opensearchproject/opensearch:2.11.1
-        env:
-          OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
-          discovery.type: single-node
-          plugins.security.disabled: "true"
-        ports:
-          - 9200:9200
-        options: --health-cmd "curl -fsSL http://localhost:9200/_cluster/health" --health-interval 10s --health-timeout 5s --health-retries 10
-
+      # the latest patch release of the line
+      MAGENTO_VERSION: ${{ matrix.magento }}.*
+      COMPOSER_CACHE_DIR: ${{ github.workspace }}/build/composer-cache
     steps:
-      - name: "Checkout"
-        uses: "actions/checkout@v4"
-        with:
-          path: 'behat-magento2-extension'
+      - uses: actions/checkout@v7
 
-      - name: "Install PHP"
-        uses: "shivammathur/setup-php@v2"
+      - uses: shivammathur/setup-php@v2
         with:
+          php-version: ${{ matrix.php }}
           coverage: none
-          php-version: 8.3
-          extensions: bcmath, ctype, curl, dom, gd, hash, iconv, intl, mbstring, openssl, pdo_mysql, simplexml, soap, xsl, zip, sockets
+          extensions: bcmath, ftp, gd, intl, pdo_mysql, soap, sockets, xsl, zip
           ini-values: memory_limit=-1
-          tools: composer:v2, cs2pr
+          tools: composer:v2
 
-      - name: "Setup Composer Auth"
-        run: |
-          mkdir -p ~/.composer
-          echo $COMPOSER_AUTH_JSON > ~/.composer/auth.json
-          composer config -g github-oauth.github.com "${{ secrets.GITHUB_TOKEN }}"
-        env:
-          COMPOSER_AUTH_JSON: ${{ secrets.COMPOSER_AUTH_JSON }}
+      - name: Validate composer.json
+        run: composer validate --strict
 
-      - name: "Cache dependencies"
-        uses: "actions/cache@v4"
+      - name: Cache Composer packages
+        uses: actions/cache@v6
         with:
-          path: |
-            ~/.composer/cache
-            magento
-          key: "magento-2.4.7-with-php-8.3"
+          path: build/composer-cache
+          key: composer-magento-${{ matrix.magento }}-php-${{ matrix.php }}-${{ github.run_id }}
+          restore-keys: composer-magento-${{ matrix.magento }}-php-${{ matrix.php }}-
 
-      - name: "Create Magento 2.4.7 project"
+      - name: Install dependencies
+        run: composer update --no-interaction --no-progress
+
+      - name: Install the Magento projects the tests run against
+        run: tests/install-magento
+
+      - name: Show the Magento, Behat and Symfony versions
         run: |
-          composer create-project --repository=https://repo.magento.com/ magento/project-community-edition=2.4.7-p2 magento
-          cd magento
-          cd -
-        if: hashFiles('magento/composer.json') == ''
+          cd build/magento
+          composer show magento/product-community-edition behat/behat symfony/dependency-injection | grep -E '^(name|versions)'
 
-      - name: "Install Magento"
-        run: |
-          rm -f app/etc/env.php
-          mkdir -p pub/static pub/media
-          bin/magento setup:install --admin-email "kotosy.magento@gmail.com" --admin-firstname "admin" --admin-lastname "admin" --admin-password "admin123" --admin-user "admin" --backend-frontname admin --base-url "http://magento.test" --db-host 127.0.0.1 --db-name magentodb --db-user magento --db-password magento --session-save files --use-rewrites 1 --use-secure 0 --search-engine=opensearch --opensearch-host=127.0.0.1 --opensearch-port=9200 -vvv
-          bin/magento setup:upgrade
-        working-directory: 'magento'
+      - name: Run the tests
+        run: bin/behat --no-interaction --format=progress
 
-      - name: "Install Test Dependencies in the Magento 2 Test Environment"
-        run: |
-          composer config repositories.behat-m2-extension path ../behat-magento2-extension
-          composer require --dev behat/behat bex/behat-magento2-extension:@dev behat/mink-goutte-driver friends-of-behat/mink-extension -W
-          composer require tkotosz/test-area-magento2
-          bin/magento module:enable Tkotosz_TestArea
-          bin/magento se:up
-        working-directory: 'magento'
+  static-analysis:
+    name: PHPStan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
 
-      - name: "Install Test Dependencies in Behat Magento 2 Extension"
-        run: |
-          composer install
-        working-directory: 'behat-magento2-extension'
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+          extensions: bcmath, ftp, gd, intl, pdo_mysql, soap, sockets, xsl, zip
+          ini-values: memory_limit=-1
+          tools: composer:v2
 
-      - name: "Run tests without compiled DI"
-        run: "bin/behat -swithout_compiled_di"
-        working-directory: 'behat-magento2-extension'
+      - name: Install dependencies
+        run: composer update --no-interaction --no-progress
 
-      - name: "Run tests with compiled DI"
-        run: "bin/behat -swith_compiled_di"
-        working-directory: 'behat-magento2-extension'
+      - name: Run PHPStan
+        run: bin/phpstan --no-progress

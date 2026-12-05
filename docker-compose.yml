@@ -1,0 +1,19 @@
+# Development environment. Examples:
+#   docker compose run --rm php composer update
+#   docker compose run --rm php tests/install-magento
+#   docker compose run --rm php bin/behat
+#   PHP_VERSION=8.3 MAGENTO_VERSION=2.4.8 docker compose run --rm php tests/install-magento
+services:
+  php:
+    build:
+      context: docker
+      args:
+        PHP_VERSION: ${PHP_VERSION:-8.5}
+    image: behat-magento2-extension-php:${PHP_VERSION:-8.5}
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      MAGENTO_VERSION: ${MAGENTO_VERSION:-2.4.9}
+      # kept between runs, in the git-ignored build folder
+      COMPOSER_CACHE_DIR: /app/build/composer-cache
+    volumes:
+      - .:/app

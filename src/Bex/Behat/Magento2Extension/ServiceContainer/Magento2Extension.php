@@ -1,53 +1,110 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Bex\Behat\Magento2Extension\ServiceContainer;
 
+use Behat\Behat\HelperContainer\ServiceContainer\HelperContainerExtension;
+use Behat\Testwork\EventDispatcher\ServiceContainer\EventDispatcherExtension;
 use Behat\Testwork\ServiceContainer\Extension;
 use Behat\Testwork\ServiceContainer\ExtensionManager;
+use Bex\Behat\Magento2Extension\HelperContainer\MagentoServiceContainer;
+use Bex\Behat\Magento2Extension\Listener\ObjectManagerLifecycle;
+use Bex\Behat\Magento2Extension\Magento\ObjectManagerBuilder;
+use Bex\Behat\Magento2Extension\Magento\ObjectManagerHolder;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
-use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
-use Symfony\Component\DependencyInjection\Loader\XmlFileLoader;
+use Symfony\Component\DependencyInjection\Definition;
+use Symfony\Component\DependencyInjection\Reference;
 
-class Magento2Extension implements Extension
+/**
+ * Entry point of the extension: its configuration and the services it adds to Behat
+ *
+ * A suite uses Magento by setting its `services` to the container of this extension (see SERVICE_CONTAINER_ID).
+ * The suite's `magento` setting chooses the area and the override areas.
+ */
+final class Magento2Extension implements Extension
 {
-    private const CONFIG_KEY = 'bex_magento2';
-    private const SERVICE_ID_EXTENSION_CONFIG = 'bex.magento2_extension.config';
+    public const CONFIG_KEY = 'bex_magento2';
 
-    public function getConfigKey()
+    /**
+     * Id of the service container to use as the `services` setting of a suite, with an `@` in front
+     */
+    public const SERVICE_CONTAINER_ID = 'bex_magento2.service_container';
+
+    private const OBJECT_MANAGER_BUILDER_ID = 'bex_magento2.object_manager_builder';
+
+    private const OBJECT_MANAGER_HOLDER_ID = 'bex_magento2.object_manager_holder';
+
+    private const OBJECT_MANAGER_LIFECYCLE_ID = 'bex_magento2.object_manager_lifecycle';
+
+    public function getConfigKey(): string
     {
         return self::CONFIG_KEY;
     }
 
-    public function initialize(ExtensionManager $extensionManager)
+    public function initialize(ExtensionManager $extensionManager): void
     {
         // nothing to do here
     }
 
-    public function configure(ArrayNodeDefinition $builder)
+    public function configure(ArrayNodeDefinition $builder): void
     {
         $builder
+            ->addDefaultsIfNotSet()
             ->children()
-                ->scalarNode(Config::CONFIG_KEY_MAGENTO_BOOTSTRAP)
-                    ->defaultValue(getcwd() . DIRECTORY_SEPARATOR . 'app' . DIRECTORY_SEPARATOR . 'bootstrap.php')
-                ->end()
-                ->scalarNode(Config::CONFIG_KEY_SERVICES)
-                    ->defaultValue(null)
+                ->scalarNode('bootstrap')
+                    ->info("Path of Magento's app/bootstrap.php, relative to the folder of the Behat configuration")
+                    ->defaultValue('app/bootstrap.php')
+                    ->cannotBeEmpty()
                 ->end()
             ->end();
     }
 
-    public function load(ContainerBuilder $container, array $config)
+    public function load(ContainerBuilder $container, array $config): void
     {
-        $loader = new XmlFileLoader($container, new FileLocator(__DIR__ . '/config'));
-        $loader->load('services.xml');
-        $extensionConfig = new Config($config);
-        $container->set(self::SERVICE_ID_EXTENSION_CONFIG, $extensionConfig);
-        $container->set('bex.behat_service_container', $container);
+        // Behat has already validated the configuration against the tree in configure(), which gives it this shape
+        /** @var array{bootstrap: string} $config */
+        $basePath = $container->getParameter('paths.base');
+        assert(is_string($basePath));
+
+        // the path may also use Behat's parameters, like %paths.base%/app/bootstrap.php
+        $bootstrapPath = $container->getParameterBag()->resolveValue($config['bootstrap']);
+        assert(is_string($bootstrapPath));
+
+        $container->setDefinition(
+            self::OBJECT_MANAGER_BUILDER_ID,
+            new Definition(ObjectManagerBuilder::class, [$this->absolutePath($bootstrapPath, $basePath)])
+        );
+
+        $container->setDefinition(self::OBJECT_MANAGER_HOLDER_ID, new Definition(ObjectManagerHolder::class));
+
+        $lifecycle = new Definition(ObjectManagerLifecycle::class, [
+            new Reference(self::OBJECT_MANAGER_BUILDER_ID),
+            new Reference(self::OBJECT_MANAGER_HOLDER_ID),
+        ]);
+        $lifecycle->addTag(EventDispatcherExtension::SUBSCRIBER_TAG);
+        $container->setDefinition(self::OBJECT_MANAGER_LIFECYCLE_ID, $lifecycle);
+
+        // Behat requires helper containers not to be shared: it asks for one each time it builds a scenario's contexts
+        $serviceContainer = new Definition(MagentoServiceContainer::class, [new Reference(self::OBJECT_MANAGER_HOLDER_ID)]);
+        $serviceContainer->setShared(false);
+        $serviceContainer->setPublic(true);
+        $serviceContainer->addTag(HelperContainerExtension::HELPER_CONTAINER_TAG);
+        $container->setDefinition(self::SERVICE_CONTAINER_ID, $serviceContainer);
     }
 
-    public function process(ContainerBuilder $container)
+    public function process(ContainerBuilder $container): void
     {
         // nothing to do here
+    }
+
+    private function absolutePath(string $path, string $basePath): string
+    {
+        if (str_starts_with($path, '/')) {
+            return $path;
+        }
+
+        return $basePath . '/' . $path;
     }
 }
