@@ -47,7 +47,7 @@ The suite's `magento` setting chooses where the DI configuration comes from. Bot
 
 | Key | Default | Meaning |
 |---|---|---|
-| `area` | `global` | The Magento area the suite runs in. Its `etc/<area>/di.xml` files apply on top of `etc/di.xml`. |
+| `area` | `global` | The Magento area the suite runs in. Its `etc/<area>/di.xml` files apply on top of `etc/di.xml`. `none` sets no area code, like `bin/magento`. |
 | `override_areas` | `[]` | Folders of extra di.xml files, like `etc/test/di.xml`, applied on top of the area in the listed order. |
 
 See [Areas and test doubles](areas-and-test-doubles.md) for both.

@@ -67,7 +67,9 @@ Feature: Running a suite in a Magento area
       use Acme\Shop\Service\GreeterInterface;
       use Behat\Behat\Context\Context;
       use Behat\Step\Then;
+      use Behat\Step\When;
       use Magento\Framework\App\State;
+      use Magento\Framework\Exception\LocalizedException;
 
       class FeatureContext implements Context
       {
@@ -81,6 +83,22 @@ Feature: Running a suite in a Magento area
               if ($state->getAreaCode() !== $area) {
                   throw new RuntimeException('The area is ' . $state->getAreaCode());
               }
+          }
+
+          #[Then('no area is set')]
+          public function noAreaIsSet(State $state): void
+          {
+              try {
+                  throw new RuntimeException('The area is ' . $state->getAreaCode());
+              } catch (LocalizedException) {
+                  // Magento: "Area code is not set"
+              }
+          }
+
+          #[When('the code under test sets the area to :area')]
+          public function theCodeUnderTestSetsTheArea(string $area, State $state): void
+          {
+              $state->setAreaCode($area);
           }
       }
       """
@@ -219,6 +237,68 @@ Feature: Running a suite in a Magento area
     When I run Behat
     Then it should pass with "2 scenarios (2 passed)"
 
+  Scenario: No area, like bin/magento, so the code under test can set it
+    Given I have the feature:
+      """
+      Feature: Greeting
+
+        Scenario: Greeting
+          Then no area is set
+          When the code under test sets the area to "adminhtml"
+          Then the greeting is "global" in the "adminhtml" area
+      """
+    And I have the configuration:
+      """
+      <?php
+
+      use Behat\Config\Config;
+      use Behat\Config\Extension;
+      use Behat\Config\Profile;
+      use Behat\Config\Suite;
+      use Bex\Behat\Magento2Extension\ServiceContainer\Magento2Extension;
+
+      return (new Config())->withProfile(
+          (new Profile('default'))
+              ->withExtension(new Extension(Magento2Extension::class))
+              ->withSuite(new Suite('default', [
+                  'contexts' => ['FeatureContext'],
+                  'magento' => ['area' => 'none'],
+              ]))
+      );
+      """
+    When I run Behat
+    Then it should pass with "1 scenario (1 passed)"
+
+  Scenario: With an area, the code under test cannot set it again
+    Given I have the feature:
+      """
+      Feature: Greeting
+
+        Scenario: Greeting
+          When the code under test sets the area to "adminhtml"
+      """
+    And I have the configuration:
+      """
+      <?php
+
+      use Behat\Config\Config;
+      use Behat\Config\Extension;
+      use Behat\Config\Profile;
+      use Behat\Config\Suite;
+      use Bex\Behat\Magento2Extension\ServiceContainer\Magento2Extension;
+
+      return (new Config())->withProfile(
+          (new Profile('default'))
+              ->withExtension(new Extension(Magento2Extension::class))
+              ->withSuite(new Suite('default', [
+                  'contexts' => ['FeatureContext'],
+                  'magento' => [],
+              ]))
+      );
+      """
+    When I run Behat
+    Then it should fail with "Area code is already set"
+
   Scenario: An area that does not exist
     Given I have the feature:
       """
@@ -248,3 +328,4 @@ Feature: Running a suite in a Magento area
       """
     When I run Behat
     Then it should fail with 'The Magento area "storefront" does not exist. The areas of this project are: global, '
+    And I should see the message "(or none for no area)."

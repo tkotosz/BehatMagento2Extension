@@ -11,12 +11,18 @@ use Behat\Testwork\Suite\Suite;
  * The `magento` setting of a suite: which Magento area to run in, and which override areas to apply on top of it
  *
  * Example: ['area' => 'frontend', 'override_areas' => ['test']]. Both keys are optional; the area defaults to global.
+ * The area `none` sets no area code, like bin/magento: for code that sets the area itself.
  */
 final readonly class AreaSettings
 {
     private const SETTING = 'magento';
 
     private const DEFAULT_AREA = 'global';
+
+    /**
+     * Area setting for running without an area code, like bin/magento: the DI configuration is the global one
+     */
+    public const NO_AREA = 'none';
 
     /**
      * @param list<string> $overrideAreas
@@ -46,7 +52,7 @@ final readonly class AreaSettings
 
         $area = $settings['area'] ?? self::DEFAULT_AREA;
         if (!is_string($area) || $area === '') {
-            throw self::invalid($suite, 'area must be the code of a Magento area, like global, frontend or adminhtml');
+            throw self::invalid($suite, 'area must be the code of a Magento area, like global, frontend or adminhtml, or none');
         }
 
         $overrideAreas = $settings['override_areas'] ?? [];

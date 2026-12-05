@@ -13,6 +13,22 @@ set the suite's area:
 The area's di.xml files then apply on top of the global ones, and Magento's application state reports that area. The
 area has to exist in your project (`global`, `frontend`, `adminhtml`, `crontab`, `webapi_rest`, ...).
 
+### No area, like `bin/magento`
+
+The default `global` area is what Magento's own integration tests use. `bin/magento` is different: it sets no area
+code at all, and commands that need one set it themselves. Code that does that, like a command's `execute()` called
+from a step, fails in a suite with an area: Magento allows setting the area code only once, and throws
+`Area code is already set`.
+
+For such code, run the suite without an area:
+
+```php
+'magento' => ['area' => 'none'],
+```
+
+The DI configuration is then the global one, as under `bin/magento`, and the code under test sets the area code
+itself. Override areas work the same way.
+
 ## Override areas
 
 An override area is a folder of di.xml files that a suite applies on top of its area. Use one to replace services

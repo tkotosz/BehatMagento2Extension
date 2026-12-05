@@ -162,6 +162,6 @@ Feature: Configuring the extension
       | settings                       | problem                                                                       |
       | 'frontend'                     | it must be an array, like ['area' => 'frontend', 'override_areas' => ['test']] |
       | ['areas' => ['frontend']]      | unknown keys areas (allowed: area, override_areas)                            |
-      | ['area' => '']                 | area must be the code of a Magento area, like global, frontend or adminhtml   |
+      | ['area' => '']                 | area must be the code of a Magento area, like global, frontend or adminhtml, or none |
       | ['override_areas' => 'test']   | override_areas must be a list of area names, like ['test']                    |
       | ['override_areas' => [['x']]]  | override_areas must only contain area names, like 'test'                      |

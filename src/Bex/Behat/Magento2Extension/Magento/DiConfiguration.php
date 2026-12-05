@@ -12,6 +12,7 @@ namespace Bex\Behat\Magento2Extension\Magento;
 final readonly class DiConfiguration
 {
     /**
+     * @param string $area the area code to set, or AreaSettings::NO_AREA for none
      * @param array<mixed> $areaConfig DI configuration of the area (empty for the global area, which Magento always loads)
      * @param array<string, array<mixed>> $overrideAreaConfigs DI configuration of each override area, in order
      * @param array<string, true> $overridePluginTypes the types that override areas declare plugins for

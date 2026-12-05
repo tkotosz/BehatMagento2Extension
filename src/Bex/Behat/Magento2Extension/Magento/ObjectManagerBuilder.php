@@ -44,10 +44,12 @@ final class ObjectManagerBuilder
         // configuration cache and the XML reader) don't exist yet when the configuration is applied to a new one
         $objectManager = $this->create();
 
-        $this->assertAreaExists($objectManager, $settings->area);
-
         $areaConfig = [];
-        if ($settings->area !== Area::AREA_GLOBAL) {
+        if ($settings->area !== AreaSettings::NO_AREA) {
+            $this->assertAreaExists($objectManager, $settings->area);
+        }
+
+        if ($settings->area !== Area::AREA_GLOBAL && $settings->area !== AreaSettings::NO_AREA) {
             // the same cached configuration Magento uses for the area in developer mode
             $areaConfig = $this->service($objectManager, ConfigLoaderInterface::class)->load($settings->area);
         }
@@ -88,7 +90,11 @@ final class ObjectManagerBuilder
         }
 
         $this->useInterceptionFromDiXml($objectManager, $config->overridePluginTypes);
-        $this->service($objectManager, State::class)->setAreaCode($config->area);
+
+        // without an area, the code under test can set it, as it does under bin/magento
+        if ($config->area !== AreaSettings::NO_AREA) {
+            $this->service($objectManager, State::class)->setAreaCode($config->area);
+        }
 
         return $objectManager;
     }
@@ -212,9 +218,10 @@ final class ObjectManagerBuilder
 
         if (!in_array($area, $areas, true)) {
             throw new RuntimeException(sprintf(
-                'The Magento area "%s" does not exist. The areas of this project are: %s.',
+                'The Magento area "%s" does not exist. The areas of this project are: %s (or %s for no area).',
                 $area,
-                implode(', ', $areas)
+                implode(', ', $areas),
+                AreaSettings::NO_AREA
             ));
         }
     }
