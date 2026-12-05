@@ -40,6 +40,11 @@ final class Magento2Extension implements Extension
 
     private const OBJECT_MANAGER_LIFECYCLE_ID = 'bex_magento2.object_manager_lifecycle';
 
+    /**
+     * Id of the Mink service of Behat's MinkExtension
+     */
+    private const MINK_SERVICE_ID = 'mink';
+
 
     public function getConfigKey(): string
     {
@@ -117,6 +122,17 @@ final class Magento2Extension implements Extension
     public function process(ContainerBuilder $container): void
     {
         $this->setUpMagentoSuites($container);
+        $this->provideMink($container);
+    }
+
+    /**
+     * When Behat's MinkExtension is enabled, Magento's object manager hands out its Mink (see TestObjectManager)
+     */
+    private function provideMink(ContainerBuilder $container): void
+    {
+        if ($container->has(self::MINK_SERVICE_ID)) {
+            $container->getDefinition(self::OBJECT_MANAGER_BUILDER_ID)->setArgument(3, new Reference(self::MINK_SERVICE_ID));
+        }
     }
 
     /**

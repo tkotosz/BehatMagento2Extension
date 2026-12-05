@@ -89,6 +89,35 @@ in the application. So a test double that one step sets up is the one your code 
 
 The next scenario gets a new object manager and new instances (see [Isolation](isolation.md)).
 
+## Mink
+
+With Behat's [MinkExtension](https://github.com/FriendsOfBehat/MinkExtension) enabled, Mink objects can be injected like
+Magento services, into contexts, steps, transformations and the classes Magento creates (like helper classes):
+
+- `Behat\Mink\Mink`: Behat's Mink
+- `Behat\Mink\Session`: the default Mink session of the scenario. Mink picks it only after the contexts are created
+  (for example for `@javascript` or `@mink:<session>` scenarios), so you get a proxy that asks Mink for the session the
+  first time you use it. Don't keep the session beyond the scenario.
+
+```php
+class ProductPage
+{
+    public function __construct(private readonly Session $session, private readonly ProductRepositoryInterface $products)
+    {
+    }
+
+    public function open(string $sku): void
+    {
+        $this->session->visit('/catalog/product/view/id/' . $this->products->get($sku)->getId());
+    }
+}
+```
+
+Contexts can also implement `MinkAwareContext` or extend `RawMinkContext`, as usual.
+
+Other classes of Behat and its extensions (`Behat\…`, `FriendsOfBehat\…`) can't be injected: Behat stops with an error
+that says so, instead of Magento creating an empty object.
+
 ## When Magento can't create a service
 
 Behat stops the scenario with Magento's reason, for example for an interface without a preference:
