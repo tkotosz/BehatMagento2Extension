@@ -117,8 +117,10 @@ class ProductPage
 
 Contexts can also implement `MinkAwareContext` or extend `RawMinkContext`, as usual.
 
-Other classes of Behat and its extensions (`Behat\…`, `FriendsOfBehat\…`) can't be injected: Behat stops with an error
-that says so, instead of Magento creating an empty object.
+Other objects of Behat and its extensions (classes in the `Behat\` and `FriendsOfBehat\` namespaces, like Mink drivers)
+belong to Behat, so Magento's object manager doesn't create them: it would create empty ones, not the ones Behat set up.
+Asking for one stops Behat with an error that says so. Plain Behat is no different: its own service container only hands
+out the services you registered.
 
 ## When Magento can't create a service
 

@@ -114,7 +114,7 @@ Feature: Mink
     When I run Behat
     Then it should pass with "3 scenarios (3 passed)"
 
-  Scenario: Other classes of Behat are refused
+  Scenario: Behat's other objects are left to Behat
     Given I have the context:
       """
       <?php
@@ -143,7 +143,7 @@ Feature: Mink
           Then the context and the helper get Behat's Mink
       """
     When I run Behat
-    Then it should fail with "Behat\Mink\Driver\BrowserKitDriver is a class of Behat or one of its extensions, which Magento cannot create."
+    Then it should fail with "Behat\Mink\Driver\BrowserKitDriver belongs to Behat or one of its extensions, so Magento's object manager does not create it."
 
   Scenario: Mink needs Behat's MinkExtension
     Given I have the feature:

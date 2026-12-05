@@ -8,7 +8,7 @@ use Magento\Framework\App\ObjectManager;
 use RuntimeException;
 
 /**
- * Magento's object manager, which also hands out Behat's Mink, and refuses other classes of Behat
+ * Magento's object manager, which also hands out Behat's Mink, and leaves Behat's other objects to Behat
  *
  * Every class Magento creates gets its constructor arguments from here, so contexts, steps and the classes Magento
  * creates (like helper classes of the tests) all get the same objects:
@@ -16,7 +16,9 @@ use RuntimeException;
  * - Behat\Mink\Session: the default Mink session of the scenario. It's a proxy that asks Mink for the session the first
  *   time it's used, because Mink only picks the scenario's default session (for example for @javascript) after the
  *   contexts were created.
- * Other classes of Behat and its extensions are refused: Magento would create empty ones instead of Behat's.
+ * Other objects of Behat and its extensions (classes in the Behat\ and FriendsOfBehat\ namespaces) belong to Behat, so
+ * this object manager doesn't create them: Magento would create empty ones, not the ones Behat set up. Plain Behat and
+ * Symfony's container don't create them either: they only hand out services that were registered.
  */
 final class TestObjectManager extends ObjectManager
 {
@@ -72,8 +74,8 @@ final class TestObjectManager extends ObjectManager
             $class === self::MINK => $this->mink(),
             $class === self::MINK_SESSION => $this->minkSessionProxy(),
             str_starts_with($class, 'Behat\\'), str_starts_with($class, 'FriendsOfBehat\\') => throw new RuntimeException(sprintf(
-                '%s is a class of Behat or one of its extensions, which Magento cannot create. Of Behat\'s objects, '
-                . 'the extension provides %s and %s (the default Mink session of the scenario).',
+                '%s belongs to Behat or one of its extensions, so Magento\'s object manager does not create it. Of '
+                . 'Behat\'s objects, the Magento extension provides %s and %s (the default Mink session of the scenario).',
                 $class,
                 self::MINK,
                 self::MINK_SESSION
