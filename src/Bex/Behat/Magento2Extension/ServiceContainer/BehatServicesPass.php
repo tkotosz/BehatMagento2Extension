@@ -45,7 +45,9 @@ final class BehatServicesPass implements CompilerPassInterface
             $serviceIds[$id] = self::ALIAS_PREFIX . $id;
 
             $class = $container->getParameterBag()->resolveValue($definition->getClass());
-            if (is_string($class) && (class_exists($class) || interface_exists($class))) {
+            // Behat's autoloader is a Composer class loader: Magento code asking for one must not get Behat's
+            if (is_string($class) && !str_starts_with(ltrim($class, '\\'), 'Composer\\')
+                && (class_exists($class) || interface_exists($class))) {
                 $serviceIdsByClass[ltrim($class, '\\')][] = $id;
             }
         }

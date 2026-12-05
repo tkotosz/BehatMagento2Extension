@@ -13,19 +13,16 @@ use SplFileInfo;
 /**
  * The folder Magento writes to while the tests run: generated classes, caches, sessions, temporary files
  *
- * Magento's logs stay in the project's var/log, where developers look for them (var is usually a writable mount,
- * not part of a deployed build).
+ * Like the sandbox of Magento's integration tests, it's outside the project: these files don't end up in the project,
+ * or in an image built from it, and the project's own generated folder can stay read-only. Classes that are already in
+ * the project's generated folder still come from there. Magento's logs stay in the project's var/log, where developers
+ * look for them (var is usually a writable mount, not part of a deployed build).
  *
- * Like the sandbox of Magento's integration tests, it's outside the project: nothing the tests make ends up in the
- * project, or in an image built from it, and the project's own generated folder can stay read-only. Classes that are
- * already in the project's generated folder still come from there.
- *
- * Its location is <cache folder option>/<project>/<DI fingerprint> (by default the cache folder option is
- * behat-magento2-extension in the system temp folder). The fingerprint is a hash of
- * every file the DI configuration and the generated classes are made of (app/etc/config.php, env.php, the di.xml,
- * module.xml and extension_attributes.xml files of the modules), so when one of them changes, the tests get a new,
- * empty folder: Magento's caches and generated classes are never out of date. Folders of earlier fingerprints are
- * removed.
+ * Its location is <cache_dir option>/<project>/<DI fingerprint> (by default the cache_dir option is
+ * behat-magento2-extension in the system temp folder). The fingerprint is a hash of every file the DI configuration and
+ * the generated classes are made of (app/etc/config.php, env.php, the di.xml, module.xml and extension_attributes.xml
+ * files of the modules), so when one of them changes, the tests get a new, empty folder: Magento's caches and generated
+ * classes are never out of date. Folders of earlier fingerprints are removed.
  */
 final class CacheFolder
 {

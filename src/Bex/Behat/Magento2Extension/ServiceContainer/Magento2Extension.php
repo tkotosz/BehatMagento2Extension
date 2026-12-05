@@ -47,7 +47,6 @@ final class Magento2Extension implements Extension
 
     private const MINK_PARAMETERS_ID = 'bex_magento2.mink_parameters';
 
-
     public function getConfigKey(): string
     {
         return self::CONFIG_KEY;

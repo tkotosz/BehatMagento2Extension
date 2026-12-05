@@ -269,8 +269,7 @@ class FeatureContext implements Context
         $this->behatProcess->run();
     }
 
-    #[Then('it should pass')]
-    public function itShouldPass(): void
+    private function itShouldPass(): void
     {
         if ($this->getBehatProcess()->getExitCode() !== 0) {
             throw new RuntimeException(sprintf(
@@ -342,18 +341,6 @@ class FeatureContext implements Context
 
         if ($content === false || !str_contains($content, $text)) {
             throw new RuntimeException(sprintf('The log %s does not contain "%s".', $path, $text));
-        }
-    }
-
-    #[Then('I should not see the message :message')]
-    public function iShouldNotSeeTheMessage(string $message): void
-    {
-        if (str_contains($this->getOutput(), $message)) {
-            throw new RuntimeException(sprintf(
-                "Behat output contained the message \"%s\".\nOutput:\n%s",
-                $message,
-                $this->getOutput()
-            ));
         }
     }
 

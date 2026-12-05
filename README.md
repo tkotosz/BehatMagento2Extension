@@ -15,6 +15,7 @@ that live with your tests.
   image), so tests behave the same everywhere.
 - The classes Magento generates for the tests and its caches stay out of your project, and no cache ever needs
   cleaning.
+- The services of Behat and its extensions, like Mink, can be injected too, also into classes Magento creates.
 
 Requirements
 ------------
