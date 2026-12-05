@@ -79,7 +79,6 @@ final class TestObjectManager extends ObjectManager
         return match (true) {
             $this->behatServices->hasClass($class) => $this->behatServices->getByClass($class),
             $class === self::MINK_SESSION => $this->minkSessionProxy(),
-            $class === self::MINK => $this->mink(),
             str_starts_with($class, 'Behat\\'), str_starts_with($class, 'FriendsOfBehat\\') => throw new RuntimeException(sprintf(
                 '%s belongs to Behat or one of its extensions, but none of them has a service of it, so Magento\'s '
                 . 'object manager does not create it.',
@@ -90,12 +89,15 @@ final class TestObjectManager extends ObjectManager
     }
 
     /**
-     * Behat's Mink service
+     * Behat's Mink service, for the default Mink session
      */
     private function mink(): object
     {
         if ($this->behatServices === null || !$this->behatServices->hasClass(self::MINK)) {
-            throw new RuntimeException(sprintf('%s is only available when Behat\'s MinkExtension is enabled.', self::MINK));
+            throw new RuntimeException(sprintf(
+                '%s (the default Mink session of the scenario) is only available when Behat\'s MinkExtension is enabled.',
+                self::MINK_SESSION
+            ));
         }
 
         return $this->behatServices->getByClass(self::MINK);

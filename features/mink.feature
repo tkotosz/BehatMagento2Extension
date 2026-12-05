@@ -145,7 +145,7 @@ Feature: Mink
     When I run Behat
     Then it should fail with "Behat\Mink\Driver\BrowserKitDriver belongs to Behat or one of its extensions, but none of them has a service of it, so Magento's object manager does not create it."
 
-  Scenario: Mink needs Behat's MinkExtension
+  Scenario: Without Behat's MinkExtension, there is no Mink
     Given I have the feature:
       """
       Feature: Browsing
@@ -173,4 +173,4 @@ Feature: Mink
       );
       """
     When I run Behat
-    Then it should fail with "Behat\Mink\Mink is only available when Behat's MinkExtension is enabled."
+    Then it should fail with "Behat\Mink\Mink belongs to Behat or one of its extensions, but none of them has a service of it"
