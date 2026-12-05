@@ -38,13 +38,13 @@ final class ObjectManagerBuilder
     /**
      * @param string $basePath the folder of the Behat configuration: the DI files of the suites are relative to it
      * @param string $cacheFolderPath the folder for the files Magento writes while the tests run (see CacheFolder)
-     * @param object|null $mink Behat's Mink service, when Behat's MinkExtension is enabled (see TestObjectManager)
+     * @param BehatServices $behatServices the services of Behat and its extensions (see TestObjectManager)
      */
     public function __construct(
         private readonly string $bootstrapPath,
         private readonly string $basePath,
         private readonly string $cacheFolderPath,
-        private readonly ?object $mink = null,
+        private readonly BehatServices $behatServices,
     ) {
     }
 
@@ -145,7 +145,7 @@ final class ObjectManagerBuilder
 
         $objectManager = Bootstrap::create($rootDir, $params, $factory)->getObjectManager();
         assert($objectManager instanceof TestObjectManager);
-        $objectManager->useMink($this->mink);
+        $objectManager->useBehatServices($this->behatServices);
 
         return $objectManager;
     }

@@ -77,8 +77,8 @@ suite lists, so the overrides live with the tests:
 
 - The extension's `services` option: a separate Symfony container for helper services. Helper classes are now created
   by Magento's object manager, with their Magento services, without configuration (see
-  [Injecting services](injecting-services.md#helper-classes)). Of Behat's services, Mink and the scenario's Mink session
-  can be injected into them, and into contexts, by type (see [Mink](injecting-services.md#mink)); other Behat services
-  can't.
+  [Injecting services](injecting-services.md#helper-classes)). The services of Behat and its extensions, like Mink, are
+  injected into them, and into contexts and steps, by class or by id, without configuration (see
+  [Services of Behat and its extensions](injecting-services.md#services-of-behat-and-its-extensions)).
 - The special handling of the Page Object extension.
 - Logging in an admin user when the area is `adminhtml`.

@@ -11,9 +11,11 @@ use Behat\Testwork\ServiceContainer\ExtensionManager;
 use Behat\Testwork\Suite\Exception\SuiteConfigurationException;
 use Bex\Behat\Magento2Extension\HelperContainer\MagentoServiceContainer;
 use Bex\Behat\Magento2Extension\Listener\ObjectManagerLifecycle;
+use Bex\Behat\Magento2Extension\Magento\BehatServices;
 use Bex\Behat\Magento2Extension\Magento\ObjectManagerBuilder;
 use Bex\Behat\Magento2Extension\Magento\ObjectManagerHolder;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
+use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
@@ -40,10 +42,7 @@ final class Magento2Extension implements Extension
 
     private const OBJECT_MANAGER_LIFECYCLE_ID = 'bex_magento2.object_manager_lifecycle';
 
-    /**
-     * Id of the Mink service of Behat's MinkExtension
-     */
-    private const MINK_SERVICE_ID = 'mink';
+    private const BEHAT_SERVICES_ID = 'bex_magento2.behat_services';
 
 
     public function getConfigKey(): string
@@ -93,12 +92,24 @@ final class Magento2Extension implements Extension
             : sys_get_temp_dir() . '/behat-magento2-extension';
         assert(is_string($cacheFolder));
 
+        // the services of Behat and its extensions, collected after all extensions have defined theirs
+        $container->setDefinition(
+            self::BEHAT_SERVICES_ID,
+            new Definition(BehatServices::class, [new Reference('service_container')])
+        );
+        $container->addCompilerPass(
+            new BehatServicesPass(self::BEHAT_SERVICES_ID),
+            PassConfig::TYPE_BEFORE_OPTIMIZATION,
+            -1000
+        );
+
         $container->setDefinition(
             self::OBJECT_MANAGER_BUILDER_ID,
             new Definition(ObjectManagerBuilder::class, [
                 $this->absolutePath($bootstrapPath, $basePath),
                 $basePath,
                 $this->absolutePath($cacheFolder, $basePath),
+                new Reference(self::BEHAT_SERVICES_ID),
             ])
         );
 
@@ -112,7 +123,10 @@ final class Magento2Extension implements Extension
         $container->setDefinition(self::OBJECT_MANAGER_LIFECYCLE_ID, $lifecycle);
 
         // Behat requires helper containers not to be shared: it asks for one each time it builds a scenario's contexts
-        $serviceContainer = new Definition(MagentoServiceContainer::class, [new Reference(self::OBJECT_MANAGER_HOLDER_ID)]);
+        $serviceContainer = new Definition(MagentoServiceContainer::class, [
+            new Reference(self::OBJECT_MANAGER_HOLDER_ID),
+            new Reference(self::BEHAT_SERVICES_ID),
+        ]);
         $serviceContainer->setShared(false);
         $serviceContainer->setPublic(true);
         $serviceContainer->addTag(HelperContainerExtension::HELPER_CONTAINER_TAG);
@@ -122,17 +136,6 @@ final class Magento2Extension implements Extension
     public function process(ContainerBuilder $container): void
     {
         $this->setUpMagentoSuites($container);
-        $this->provideMink($container);
-    }
-
-    /**
-     * When Behat's MinkExtension is enabled, Magento's object manager hands out its Mink (see TestObjectManager)
-     */
-    private function provideMink(ContainerBuilder $container): void
-    {
-        if ($container->has(self::MINK_SERVICE_ID)) {
-            $container->getDefinition(self::OBJECT_MANAGER_BUILDER_ID)->setArgument(3, new Reference(self::MINK_SERVICE_ID));
-        }
     }
 
     /**

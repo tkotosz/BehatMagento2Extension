@@ -89,15 +89,37 @@ in the application. So a test double that one step sets up is the one your code 
 
 The next scenario gets a new object manager and new instances (see [Isolation](isolation.md)).
 
-## Mink
+## Services of Behat and its extensions
 
-With Behat's [MinkExtension](https://github.com/FriendsOfBehat/MinkExtension) enabled, Mink objects can be injected like
-Magento services, into contexts, steps, transformations and the classes Magento creates (like helper classes):
+The services of Behat and its extensions (like Mink) can be injected too, into contexts, steps, transformations and the
+classes Magento creates (like helper classes). The extension looks in Behat's container first, then asks Magento:
 
-- `Behat\Mink\Mink`: Behat's Mink
-- `Behat\Mink\Session`: the default Mink session of the scenario. Mink picks it only after the contexts are created
-  (for example for `@javascript` or `@mink:<session>` scenarios), so you get a proxy that asks Mink for the session the
-  first time you use it. Don't keep the session beyond the scenario.
+- **By class:** an argument whose class is the class of a Behat service gets that service. When several services have
+  that class, Behat stops and asks you to pick one by its id.
+- **By id:** list it with an `@` in front, like `->addContext(FeatureContext::class, ['@mink'])`.
+- **By interface:** for an argument typed with an interface, add a preference from the interface to the service's
+  class in the suite's DI file.
+
+```php
+use Behat\Mink\Mink;
+
+class FeatureContext implements Context
+{
+    public function __construct(private readonly Mink $mink, private readonly ProductRepositoryInterface $products)
+    {
+    }
+}
+```
+
+Other classes of Behat and its extensions (in the `Behat\` and `FriendsOfBehat\` namespaces) that aren't services, like
+Mink drivers, belong to Behat: Magento's object manager doesn't create them, and Behat stops with an error that says so.
+
+### Mink's session
+
+With Behat's [MinkExtension](https://github.com/FriendsOfBehat/MinkExtension), `Behat\Mink\Session` can be injected
+too: the default Mink session of the scenario. Mink picks it only after the contexts are created (for example for
+`@javascript` or `@mink:<session>` scenarios), so you get a proxy that asks Mink for the session the first time you use
+it. Don't keep the session beyond the scenario.
 
 ```php
 use Behat\Mink\Session;
@@ -116,11 +138,6 @@ class ProductPage
 ```
 
 Contexts can also implement `MinkAwareContext` or extend `RawMinkContext`, as usual.
-
-Other objects of Behat and its extensions (classes in the `Behat\` and `FriendsOfBehat\` namespaces, like Mink drivers)
-belong to Behat, so Magento's object manager doesn't create them: it would create empty ones, not the ones Behat set up.
-Asking for one stops Behat with an error that says so. Plain Behat is no different: its own service container only hands
-out the services you registered.
 
 ## When Magento can't create a service
 
