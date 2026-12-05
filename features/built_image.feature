@@ -4,7 +4,7 @@ Feature: Testing a built project, like a Docker image
   I want to run Behat on a project that has compiled DI and a read-only generated folder
 
   The compiled project of the tests (build/magento-compiled, see tests/install-magento) runs in production mode with
-  all caches on and a read-only generated folder. Its compiled DI is out of date on purpose: it was compiled with a
+  all caches on and a read-only generated folder. Only classes that had plugins at build time have interceptors. Its compiled DI is out of date on purpose: it was compiled with a
   preference for CompiledGreeter and a plugin that adds "!", then the di.xml was changed to XmlGreeter and no plugin.
 
   Background:
@@ -58,7 +58,7 @@ Feature: Testing a built project, like a Docker image
       """
     When I run Behat
     Then it should pass with "1 scenario (1 passed)"
-    And the generated files of the compiled Magento project are unchanged
+    And the compiled Magento project is unchanged
 
   Scenario: The suite's DI files work without being compiled
     Given I have the DI file "features/bootstrap/di/test.xml":
@@ -96,4 +96,60 @@ Feature: Testing a built project, like a Docker image
       """
     When I run Behat
     Then it should pass with "1 scenario (1 passed)"
-    And the generated files of the compiled Magento project are unchanged
+    And the compiled Magento project is unchanged
+
+  Scenario: A plugin of the tests on a class without an interceptor
+    Given I have the test class "Acme\Test\QuestionPlugin":
+      """
+      <?php
+
+      namespace Acme\Test;
+
+      use Fixture\BuiltImage\Service\XmlGreeter;
+
+      class QuestionPlugin
+      {
+          public function afterGreet(XmlGreeter $subject, string $result): string
+          {
+              return $result . '?';
+          }
+      }
+      """
+    And I have the DI file "features/bootstrap/di/test.xml":
+      """
+      <?xml version="1.0"?>
+      <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+          <type name="Fixture\BuiltImage\Service\XmlGreeter">
+              <plugin name="acme_question" type="Acme\Test\QuestionPlugin"/>
+          </type>
+      </config>
+      """
+    And I have the feature:
+      """
+      Feature: Greeting
+
+        Scenario: Greeting
+          Then the greeting is "xml?"
+      """
+    And I have the configuration:
+      """
+      <?php
+
+      use Behat\Config\Config;
+      use Behat\Config\Extension;
+      use Behat\Config\Profile;
+      use Behat\Config\Suite;
+      use Bex\Behat\Magento2Extension\ServiceContainer\Magento2Extension;
+
+      return (new Config())->withProfile(
+          (new Profile('default'))
+              ->withExtension(new Extension(Magento2Extension::class, ['bootstrap' => '%compiled_magento_project%/app/bootstrap.php']))
+              ->withSuite(new Suite('default', [
+                  'contexts' => ['FeatureContext'],
+                  'magento' => ['di' => ['features/bootstrap/di/test.xml']],
+              ]))
+      );
+      """
+    When I run Behat
+    Then it should pass with "1 scenario (1 passed)"
+    And the compiled Magento project is unchanged

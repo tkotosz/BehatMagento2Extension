@@ -11,32 +11,42 @@ interception lists. That means:
 - Out-of-date compiled DI on your machine doesn't affect the tests.
 - The suite's DI files work on a built project without compiling them.
 
-## Read-only `generated` folder
+## Nothing is written into the project
 
-On a built project, the extension writes only to `var/cache`. It never changes `generated`, which can be read-only, as
-it is in a Docker image or after a Magento Cloud build.
+While the tests run, Magento writes files: classes it generates, caches, logs, sessions, temporary files. The extension
+points all of these to a work folder outside the project, like Magento's own integration tests do with their sandbox.
+So nothing the tests make ends up in the project, or in an image built from it after running the tests, and the
+project's `generated` folder can be read-only.
 
-That matters for the classes Magento writes itself, instead of you:
+Classes Magento generates are:
 
 - **factories**, like `FakeStockSourceFactory`, for creating new instances of a class
 - **proxies**, like `FakeStockSource\Proxy`, for creating an instance only when it's used
 - **interceptors**, like `StockIndicator\Interceptor`: for every class that has plugins, Magento writes a subclass
   that runs the plugins around the real methods
 
-On your machine, Magento writes these into `generated/code` the first time they're needed. On a built project,
-`setup:di:compile` wrote them during the build, and only the ones your modules' code and configuration asked for. When
-`generated` is read-only, Magento can't add any later, and fails when it needs one that's missing. With the suite's DI
-files, that happens in three cases:
+Classes already in the project's `generated/code` (from `setup:di:compile`, or from running the shop) are used from
+there. Only missing ones are generated, into the work folder: for example the interceptor of a class that only gets a
+plugin from the suite's DI files, or the factory of a test double. That also works on a built project where
+`generated` is read-only.
 
-1. **A plugin on a test double**, like on `FakeStockSource`: it needs `FakeStockSource\Interceptor`, which the build
-   never saw.
-2. **A factory or proxy of a test double**, like code asking for `FakeStockSourceFactory`.
-3. **A plugin on one of your module's classes that had no plugins at build time**: that class needs an interceptor too,
-   and the build didn't write one.
+### Caches
 
-Everything else needs nothing generated: preferences, constructor arguments and virtual types work on any built
-project, and so do test doubles in `features/bootstrap`. For the three cases above, run those suites where `generated`
-is writable, like on your machine or in a CI job that installs the project itself.
+Magento's caches also go to the work folder, as files, even when `app/etc/env.php` keeps them elsewhere, like in Redis:
+the tests' cache entries never mix with the application's. Which cache types are on still comes from `env.php`.
+
+You never need to clean them. When Behat starts, the extension takes a fingerprint of everything the DI configuration
+is made of: `app/etc/config.php`, `app/etc/env.php`, `app/etc/di.xml`, and the `di.xml` and `module.xml` files of
+every module. When any of them changed, the tests get a new, empty work folder (about 16 ms for 370 modules), and the
+previous one is removed. The suite's own DI files are never cached at all.
+
+### Where it is
+
+`<system temp folder>/behat-magento2-extension/<project>/<fingerprint>`, usually under `/tmp`. Deleting it is always
+safe: the next run makes a new one.
+
+Delete it after changing the constructor of a class whose factory, proxy or interceptor is already in there: like
+Magento's developer mode, the extension doesn't regenerate an existing class.
 
 ## No database needed
 
@@ -46,14 +56,3 @@ replace the database (see [Areas and test doubles](areas-and-test-doubles.md)) r
 
 Magento Cloud's pipeline has no test stage. Run the tests in your own CI on the same code, or, as long as they need no
 database, in a build hook after `setup:di:compile`: the build phase has no access to services.
-
-## Caching
-
-Like in Magento's developer mode, the DI configuration of the main area is cached in `var/cache`. After changing a
-module's `etc/di.xml` or `etc/<area>/di.xml`, clean the `config` cache:
-
-```bash
-bin/magento cache:clean config
-```
-
-The suite's DI files are never cached.

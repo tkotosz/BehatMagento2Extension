@@ -36,8 +36,8 @@ class FeatureContext implements Context
 
     private string $behatProject = self::MAGENTO_PROJECT;
 
-    /** @var array<string, string> file path => hash of the files in the compiled project's generated folder */
-    private array $generatedFilesBefore = [];
+    /** @var array<string, string> file path => hash of the files in the compiled project's generated and var folders */
+    private array $compiledProjectFilesBefore = [];
 
     private ?Process $behatProcess = null;
 
@@ -56,7 +56,7 @@ class FeatureContext implements Context
         $this->workingDirectory = sys_get_temp_dir() . '/behat-magento2-extension-test-' . bin2hex(random_bytes(6));
         $this->enabledModules = [];
         $this->behatProject = self::MAGENTO_PROJECT;
-        $this->generatedFilesBefore = [];
+        $this->compiledProjectFilesBefore = [];
         $this->behatProcess = null;
 
         $magento = realpath(self::MAGENTO_PROJECT);
@@ -73,6 +73,21 @@ class FeatureContext implements Context
 
         $this->filesystem->symlink($magento . '/vendor', $project . '/vendor');
         $this->filesystem->symlink($magento . '/lib', $project . '/lib');
+
+        // Magento's caches on, as in a real project (without env.php every cache type is off): so the tests notice when
+        // the extension would use an out-of-date cached DI configuration
+        $this->filesystem->dumpFile($project . '/app/etc/env.php', <<<'PHP'
+            <?php
+
+            return [
+                'cache_types' => [
+                    'config' => 1, 'layout' => 1, 'block_html' => 1, 'collections' => 1, 'reflection' => 1, 'db_ddl' => 1,
+                    'compiled_config' => 1, 'eav' => 1, 'customer_notification' => 1, 'config_integration' => 1,
+                    'config_integration_api' => 1, 'full_page' => 1, 'config_webservice' => 1, 'translate' => 1,
+                ],
+            ];
+
+            PHP);
 
         // Only this project's own modules: the modules of build/magento are registered by its Composer autoloader
         $this->filesystem->dumpFile(
@@ -165,6 +180,12 @@ class FeatureContext implements Context
         );
     }
 
+    #[Given('the Magento project has the app\/etc\/env.php:')]
+    public function theMagentoProjectHasTheEnvPhp(PyStringNode $content): void
+    {
+        $this->filesystem->dumpFile($this->workingDirectory . '/app/etc/env.php', $content->getRaw());
+    }
+
     #[Given('I have the configuration:')]
     public function iHaveTheConfiguration(PyStringNode $config): void
     {
@@ -213,7 +234,7 @@ class FeatureContext implements Context
         }
 
         $this->behatProject = self::COMPILED_MAGENTO_PROJECT;
-        $this->generatedFilesBefore = $this->hashFiles(self::COMPILED_MAGENTO_PROJECT . '/generated');
+        $this->compiledProjectFilesBefore = $this->hashCompiledProjectFiles();
 
         // Behat loads the vendor/autoload.php of the folder it runs in, which would be the other project's: here the
         // folder only holds the Behat files, and the configuration points at the compiled project's bootstrap file
@@ -283,20 +304,46 @@ class FeatureContext implements Context
         }
     }
 
-    #[Then('the generated files of the compiled Magento project are unchanged')]
-    public function theGeneratedFilesOfTheCompiledMagentoProjectAreUnchanged(): void
+    #[Then('nothing was written to the generated and var folders of the Magento project')]
+    public function nothingWasWrittenToTheGeneratedAndVarFolders(): void
     {
-        $after = $this->hashFiles(self::COMPILED_MAGENTO_PROJECT . '/generated');
+        $files = array_merge(
+            array_keys($this->hashFiles($this->workingDirectory . '/generated')),
+            array_keys($this->hashFiles($this->workingDirectory . '/var'))
+        );
 
-        if ($after !== $this->generatedFilesBefore) {
+        if ($files !== []) {
+            throw new RuntimeException(sprintf("Files were written into the Magento project:\n%s", implode("\n", $files)));
+        }
+    }
+
+    #[Then('the compiled Magento project is unchanged')]
+    public function theCompiledMagentoProjectIsUnchanged(): void
+    {
+        $after = $this->hashCompiledProjectFiles();
+
+        if ($after !== $this->compiledProjectFilesBefore) {
             throw new RuntimeException(sprintf(
-                "Files in the generated folder changed:\n%s",
+                "Files in the generated or var folder changed:\n%s",
                 implode("\n", array_keys(array_merge(
-                    array_diff_assoc($after, $this->generatedFilesBefore),
-                    array_diff_assoc($this->generatedFilesBefore, $after)
+                    array_diff_assoc($after, $this->compiledProjectFilesBefore),
+                    array_diff_assoc($this->compiledProjectFilesBefore, $after)
                 )))
             ));
         }
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function hashCompiledProjectFiles(): array
+    {
+        $this->filesystem->mkdir(self::COMPILED_MAGENTO_PROJECT . '/var');
+
+        return array_merge(
+            $this->hashFiles(self::COMPILED_MAGENTO_PROJECT . '/generated'),
+            $this->hashFiles(self::COMPILED_MAGENTO_PROJECT . '/var')
+        );
     }
 
     private function modulePath(string $module): string

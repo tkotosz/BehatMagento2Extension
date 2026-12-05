@@ -149,6 +149,5 @@ Next to the tests: Behat autoloads the classes in `features/bootstrap`, and name
 `features/bootstrap/Acme/Stock/Test/FakeStockSource.php` for `Acme\Stock\Test\FakeStockSource`). Magento's object
 manager creates them like any other class.
 
-On a built project with a read-only `generated` folder (like a Docker image), a few setups don't work, for example a
-plugin on a test double. Preferences, constructor arguments and virtual types always work. See
-[Read-only `generated` folder](built-projects.md#read-only-generated-folder) for the details.
+Classes Magento generates for test doubles, like a factory or an interceptor, are written to the extension's work
+folder, never into your project (see [Nothing is written into the project](built-projects.md#nothing-is-written-into-the-project)).

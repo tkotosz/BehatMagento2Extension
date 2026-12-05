@@ -262,6 +262,7 @@ Feature: Injecting Magento services into contexts
       """
     When I run Behat
     Then it should pass with "1 scenario (1 passed)"
+    And nothing was written to the generated and var folders of the Magento project
 
   Scenario: Injecting an interface that has no implementation configured
     Given I have the interface "Acme\Shop\Service\TaxCalculatorInterface":

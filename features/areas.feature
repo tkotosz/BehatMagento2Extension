@@ -95,6 +95,15 @@ Feature: Running a suite in a Magento area
               }
           }
 
+          #[Then('Magento uses its default cache, not the one of app\\/etc\\/env.php')]
+          public function magentoUsesItsDefaultCache(\Magento\Framework\App\DeploymentConfig $deploymentConfig): void
+          {
+              $backend = $deploymentConfig->get('cache/frontend/default/backend');
+              if ($backend !== null) {
+                  throw new RuntimeException('Magento uses the cache backend ' . $backend);
+              }
+          }
+
           #[When('the code under test sets the area to :area')]
           public function theCodeUnderTestSetsTheArea(string $area, State $state): void
           {
@@ -298,6 +307,100 @@ Feature: Running a suite in a Magento area
       """
     When I run Behat
     Then it should fail with "Area code is already set"
+
+  Scenario: Changes to a module's di.xml apply on the next run, without clearing any cache
+    Given I have the feature:
+      """
+      Feature: Greeting
+
+        Scenario: Greeting
+          Then the greeting is "global" in the "global" area
+      """
+    And I have the configuration:
+      """
+      <?php
+
+      use Behat\Config\Config;
+      use Behat\Config\Extension;
+      use Behat\Config\Profile;
+      use Behat\Config\Suite;
+      use Bex\Behat\Magento2Extension\ServiceContainer\Magento2Extension;
+
+      return (new Config())->withProfile(
+          (new Profile('default'))
+              ->withExtension(new Extension(Magento2Extension::class))
+              ->withSuite(new Suite('default', [
+                  'contexts' => ['FeatureContext'],
+                  'magento' => [],
+              ]))
+      );
+      """
+    And I run Behat
+    And it should pass with "1 scenario (1 passed)"
+    And the "Acme_Shop" module has the DI configuration:
+      """
+      <?xml version="1.0"?>
+      <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+          <preference for="Acme\Shop\Service\GreeterInterface" type="Acme\Shop\Service\FrontendGreeter"/>
+      </config>
+      """
+    And I have the feature:
+      """
+      Feature: Greeting
+
+        Scenario: Greeting
+          Then the greeting is "frontend" in the "global" area
+      """
+    When I run Behat
+    Then it should pass with "1 scenario (1 passed)"
+
+  Scenario: Magento's caches stay apart from the application's, even when it keeps them in Redis
+    Given the Magento project has the app/etc/env.php:
+      """
+      <?php
+
+      return [
+          'cache' => [
+              'frontend' => [
+                  'default' => [
+                      'backend' => 'Magento\\Framework\\Cache\\Backend\\Redis',
+                      'backend_options' => ['server' => 'redis.invalid', 'port' => '6379', 'connect_retries' => 1],
+                  ],
+              ],
+          ],
+          'cache_types' => ['config' => 1, 'compiled_config' => 1, 'reflection' => 1],
+      ];
+      """
+    And I have the feature:
+      """
+      Feature: Greeting
+
+        Scenario: Greeting
+          Then the greeting is "global" in the "global" area
+          And Magento uses its default cache, not the one of app/etc/env.php
+      """
+    And I have the configuration:
+      """
+      <?php
+
+      use Behat\Config\Config;
+      use Behat\Config\Extension;
+      use Behat\Config\Profile;
+      use Behat\Config\Suite;
+      use Bex\Behat\Magento2Extension\ServiceContainer\Magento2Extension;
+
+      return (new Config())->withProfile(
+          (new Profile('default'))
+              ->withExtension(new Extension(Magento2Extension::class))
+              ->withSuite(new Suite('default', [
+                  'contexts' => ['FeatureContext'],
+                  'magento' => [],
+              ]))
+      );
+      """
+    When I run Behat
+    Then it should pass with "1 scenario (1 passed)"
+    And nothing was written to the generated and var folders of the Magento project
 
   Scenario: An area that does not exist
     Given I have the feature:

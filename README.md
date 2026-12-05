@@ -13,6 +13,7 @@ that live with your tests.
 - Magento doesn't have to be installed: the DI configuration comes from the code, without a database.
 - The DI configuration always comes from the di.xml files, also in a built project with compiled DI (like a Docker
   image), so tests behave the same everywhere.
+- Nothing the tests write (generated classes, caches, logs) ends up in your project, and no cache ever needs cleaning.
 
 Requirements
 ------------

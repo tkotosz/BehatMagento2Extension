@@ -7,6 +7,7 @@ namespace Bex\Behat\Magento2Extension\Magento;
 use Magento\Framework\App\Area;
 use Magento\Framework\App\AreaList;
 use Magento\Framework\App\Bootstrap;
+use Magento\Framework\App\ObjectManagerFactory;
 use Magento\Framework\App\Cache\Type\Config as ConfigCache;
 use Magento\Framework\App\State;
 use Magento\Framework\Code\Generator\Autoloader as CodeGeneratorAutoloader;
@@ -31,6 +32,8 @@ use RuntimeException;
 final class ObjectManagerBuilder
 {
     private bool $bootstrapLoaded = false;
+
+    private ?WorkFolder $workFolder = null;
 
     /**
      * @param string $basePath the folder of the Behat configuration: the DI files of the suites are relative to it
@@ -119,6 +122,17 @@ final class ObjectManagerBuilder
 
         $rootDir = $this->rootDir();
         $params = $_SERVER;
+        // folders the project itself configures (MAGE_DIRS) win over the work folder
+        $params[Bootstrap::INIT_PARAM_FILESYSTEM_DIR_PATHS] = array_replace(
+            $this->workFolder()->magentoDirectories(),
+            is_array($params[Bootstrap::INIT_PARAM_FILESYSTEM_DIR_PATHS] ?? null) ? $params[Bootstrap::INIT_PARAM_FILESYSTEM_DIR_PATHS] : []
+        );
+        // Magento's caches in files, in the work folder, even when app/etc/env.php puts them elsewhere (like Redis):
+        // the tests' cache entries never mix with the application's. Which cache types are on still comes from env.php.
+        $params[ObjectManagerFactory::INIT_PARAM_DEPLOYMENT_CONFIG] = array_replace(
+            ['cache' => ['frontend' => []]],
+            is_array($params[ObjectManagerFactory::INIT_PARAM_DEPLOYMENT_CONFIG] ?? null) ? $params[ObjectManagerFactory::INIT_PARAM_DEPLOYMENT_CONFIG] : []
+        );
         $factory = new DeveloperObjectManagerFactory(
             Bootstrap::createFilesystemDirectoryList($rootDir, $params),
             Bootstrap::createFilesystemDriverPool($params),
@@ -273,6 +287,11 @@ final class ObjectManagerBuilder
         })($this->bootstrapPath);
 
         $this->bootstrapLoaded = true;
+    }
+
+    private function workFolder(): WorkFolder
+    {
+        return $this->workFolder ??= new WorkFolder($this->rootDir());
     }
 
     /**
