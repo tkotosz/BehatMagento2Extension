@@ -19,9 +19,10 @@ use SplFileInfo;
  *
  * Its location is <cache folder option>/<project>/<DI fingerprint> (by default the cache folder option is
  * behat-magento2-extension in the system temp folder). The fingerprint is a hash of
- * every file the DI configuration is made of (app/etc/config.php, env.php, the di.xml and module.xml files of the
- * modules), so when one of them changes, the tests get a new, empty folder: Magento's caches never hold an out-of-date
- * DI configuration. Folders of earlier fingerprints are removed.
+ * every file the DI configuration and the generated classes are made of (app/etc/config.php, env.php, the di.xml,
+ * module.xml and extension_attributes.xml files of the modules), so when one of them changes, the tests get a new,
+ * empty folder: Magento's caches and generated classes are never out of date. Folders of earlier fingerprints are
+ * removed.
  */
 final class CacheFolder
 {
@@ -89,6 +90,8 @@ final class CacheFolder
 
             $files[] = $modulePath . '/etc/module.xml';
             $files[] = $modulePath . '/etc/di.xml';
+            // the generated extension attribute classes (like ProductExtension) depend on it
+            $files[] = $modulePath . '/etc/extension_attributes.xml';
             array_push($files, ...$this->glob($modulePath . '/etc/*/di.xml'));
         }
 

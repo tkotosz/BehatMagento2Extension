@@ -24,6 +24,8 @@ Classes Magento generates are:
 - **proxies**, like `FakeStockSource\Proxy`, for creating an instance only when it's used
 - **interceptors**, like `StockIndicator\Interceptor`: for every class that has plugins, Magento writes a subclass
   that runs the plugins around the real methods
+- **extension attribute classes**, like `ProductExtensionInterface` and `ProductExtension`, with a getter and setter
+  for every attribute in the modules' `etc/extension_attributes.xml`
 
 Classes already in the project's `generated/code` (from `setup:di:compile`, or from running the shop) are used from
 there. Only missing ones are generated, into the cache folder: for example the interceptor of a class that only gets a
@@ -36,8 +38,8 @@ Magento's caches also go to the cache folder, as files, even when `app/etc/env.p
 the tests' cache entries never mix with the application's. Which cache types are on still comes from `env.php`.
 
 You never need to clean them. When Behat starts, the extension takes a fingerprint of everything the DI configuration
-is made of: `app/etc/config.php`, `app/etc/env.php`, `app/etc/di.xml`, and the `di.xml` and `module.xml` files of
-every module. When any of them changed, the tests get a new, empty cache folder (about 16 ms for 370 modules), and the
+is made of: `app/etc/config.php`, `app/etc/env.php`, `app/etc/di.xml`, and the `di.xml`, `module.xml` and
+`extension_attributes.xml` files of every module. When any of them changed, the tests get a new, empty cache folder (about 16 ms for 370 modules), and the
 previous one is removed. The suite's own DI files are never cached at all.
 
 ### Where it is
@@ -61,6 +63,10 @@ Deleting the cache folder is always safe: the next run makes a new one.
 
 Delete it after changing the constructor of a class whose factory, proxy or interceptor is already in there: like
 Magento's developer mode, the extension doesn't regenerate an existing class.
+
+The same goes for classes in the project's own `generated/code`, which come first: if it holds extension attribute
+classes from before you changed an `extension_attributes.xml`, the tests use those, as Magento itself would. Run
+`setup:di:compile` again, or empty `generated/code`.
 
 ## No database needed
 

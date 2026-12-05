@@ -19,6 +19,19 @@ Feature: Testing a built project, like a Docker image
 
       class FeatureContext implements Context
       {
+          #[Then('a parcel can have the tracking number :number')]
+          public function aParcelCanHaveTheTrackingNumber(
+              string $number,
+              \Fixture\BuiltImage\Api\Data\ParcelExtensionFactory $parcelExtensionFactory
+          ): void {
+              $extension = $parcelExtensionFactory->create();
+              $extension->setTrackingNumber($number);
+
+              if ($extension->getTrackingNumber() !== $number) {
+                  throw new RuntimeException('The tracking number is ' . $extension->getTrackingNumber());
+              }
+          }
+
           #[Then('the greeting is :text')]
           public function theGreetingIs(string $text, Greeting $greeting): void
           {
@@ -147,6 +160,37 @@ Feature: Testing a built project, like a Docker image
               ->withSuite(new Suite('default', [
                   'contexts' => ['FeatureContext'],
                   'magento' => ['di' => ['features/bootstrap/di/test.xml']],
+              ]))
+      );
+      """
+    When I run Behat
+    Then it should pass with "1 scenario (1 passed)"
+    And the compiled Magento project is unchanged
+
+  Scenario: Extension attribute classes from the build
+    Given I have the feature:
+      """
+      Feature: Parcels
+
+        Scenario: Tracking number
+          Then a parcel can have the tracking number "TRACK-1"
+      """
+    And I have the configuration:
+      """
+      <?php
+
+      use Behat\Config\Config;
+      use Behat\Config\Extension;
+      use Behat\Config\Profile;
+      use Behat\Config\Suite;
+      use Bex\Behat\Magento2Extension\ServiceContainer\Magento2Extension;
+
+      return (new Config())->withProfile(
+          (new Profile('default'))
+              ->withExtension(new Extension(Magento2Extension::class, ['bootstrap' => '%compiled_magento_project%/app/bootstrap.php']))
+              ->withSuite(new Suite('default', [
+                  'contexts' => ['FeatureContext'],
+                  'magento' => [],
               ]))
       );
       """

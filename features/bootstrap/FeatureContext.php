@@ -152,6 +152,12 @@ class FeatureContext implements Context
         );
     }
 
+    #[Given('the :module module has the file :file:')]
+    public function theModuleHasTheFile(string $module, string $file, PyStringNode $content): void
+    {
+        $this->filesystem->dumpFile($this->modulePath($module) . '/' . $file, $content->getRaw());
+    }
+
     #[Given('the :module module has the DI configuration:')]
     public function theModuleHasTheDiConfiguration(string $module, PyStringNode $xml): void
     {
