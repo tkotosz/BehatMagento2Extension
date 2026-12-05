@@ -317,6 +317,17 @@ class FeatureContext implements Context
         }
     }
 
+    #[Then('Magento wrote its cache into the cache folder :folder')]
+    public function magentoWroteItsCacheIntoTheCacheFolder(string $folder): void
+    {
+        // <cache folder>/<project>/<DI fingerprint>/var/cache
+        $cacheFolders = glob($this->workingDirectory . '/' . $folder . '/*/*/var/cache');
+
+        if ($cacheFolders === false || $cacheFolders === [] || $this->hashFiles($cacheFolders[0]) === []) {
+            throw new RuntimeException(sprintf('There is no cache in the cache folder %s.', $folder));
+        }
+    }
+
     #[Then('the compiled Magento project is unchanged')]
     public function theCompiledMagentoProjectIsUnchanged(): void
     {

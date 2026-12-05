@@ -60,23 +60,40 @@ final class Magento2Extension implements Extension
                     ->defaultValue('app/bootstrap.php')
                     ->cannotBeEmpty()
                 ->end()
+                ->scalarNode('cache_dir')
+                    ->info(
+                        'Folder for the files Magento writes while the tests run (generated classes, caches, logs), '
+                        . 'relative to the folder of the Behat configuration. Default: behat-magento2-extension in the '
+                        . 'system temp folder'
+                    )
+                    ->defaultNull()
+                ->end()
             ->end();
     }
 
     public function load(ContainerBuilder $container, array $config): void
     {
         // Behat has already validated the configuration against the tree in configure(), which gives it this shape
-        /** @var array{bootstrap: string} $config */
+        /** @var array{bootstrap: string, cache_dir: string|null} $config */
         $basePath = $container->getParameter('paths.base');
         assert(is_string($basePath));
 
-        // the path may also use Behat's parameters, like %paths.base%/app/bootstrap.php
+        // the paths may also use Behat's parameters, like %paths.base%/app/bootstrap.php
         $bootstrapPath = $container->getParameterBag()->resolveValue($config['bootstrap']);
         assert(is_string($bootstrapPath));
 
+        $cacheFolder = $config['cache_dir'] !== null
+            ? $container->getParameterBag()->resolveValue($config['cache_dir'])
+            : sys_get_temp_dir() . '/behat-magento2-extension';
+        assert(is_string($cacheFolder));
+
         $container->setDefinition(
             self::OBJECT_MANAGER_BUILDER_ID,
-            new Definition(ObjectManagerBuilder::class, [$this->absolutePath($bootstrapPath, $basePath), $basePath])
+            new Definition(ObjectManagerBuilder::class, [
+                $this->absolutePath($bootstrapPath, $basePath),
+                $basePath,
+                $this->absolutePath($cacheFolder, $basePath),
+            ])
         );
 
         $container->setDefinition(self::OBJECT_MANAGER_HOLDER_ID, new Definition(ObjectManagerHolder::class));

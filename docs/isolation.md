@@ -18,5 +18,5 @@ What is not reset:
   [Areas and test doubles](areas-and-test-doubles.md)) don't need a database at all.
 - **Static properties.** A class that keeps state in a static property keeps it across scenarios. Magento's own classes
   hardly do that.
-- **Files**, like uploads in `pub/media`. Magento's caches are kept too, in the extension's work folder (see
+- **Files**, like uploads in `pub/media`. Magento's caches are kept too, in the extension's cache folder (see
   [Built projects and CI](built-projects.md#caches)): they only hold configuration, not state.

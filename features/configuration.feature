@@ -66,6 +66,39 @@ Feature: Configuring the extension
     When I run Behat
     Then it should pass with "1 scenario (1 passed)"
 
+  Scenario: The cache folder is in a different place
+    Given the Magento module "Magento_Store" is enabled
+    And I have the feature:
+      """
+      Feature: Something
+
+        Scenario: Something
+          Then Magento runs in the "global" area
+      """
+    And I have the configuration:
+      """
+      <?php
+
+      use Behat\Config\Config;
+      use Behat\Config\Extension;
+      use Behat\Config\Profile;
+      use Behat\Config\Suite;
+      use Bex\Behat\Magento2Extension\ServiceContainer\Magento2Extension;
+
+      return (new Config())->withProfile(
+          (new Profile('default'))
+              ->withExtension(new Extension(Magento2Extension::class, ['cache_dir' => 'behat-cache']))
+              ->withSuite(new Suite('default', [
+                  'contexts' => ['FeatureContext'],
+                  'magento' => [],
+              ]))
+      );
+      """
+    When I run Behat
+    Then it should pass with "1 scenario (1 passed)"
+    And Magento wrote its cache into the cache folder "behat-cache"
+    And nothing was written to the generated and var folders of the Magento project
+
   Scenario: The bootstrap file does not exist
     Given I have the configuration:
       """

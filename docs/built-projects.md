@@ -14,7 +14,7 @@ interception lists. That means:
 ## Nothing is written into the project
 
 While the tests run, Magento writes files: classes it generates, caches, logs, sessions, temporary files. The extension
-points all of these to a work folder outside the project, like Magento's own integration tests do with their sandbox.
+points all of these to a cache folder outside the project, like Magento's own integration tests do with their sandbox.
 So nothing the tests make ends up in the project, or in an image built from it after running the tests, and the
 project's `generated` folder can be read-only.
 
@@ -26,24 +26,38 @@ Classes Magento generates are:
   that runs the plugins around the real methods
 
 Classes already in the project's `generated/code` (from `setup:di:compile`, or from running the shop) are used from
-there. Only missing ones are generated, into the work folder: for example the interceptor of a class that only gets a
+there. Only missing ones are generated, into the cache folder: for example the interceptor of a class that only gets a
 plugin from the suite's DI files, or the factory of a test double. That also works on a built project where
 `generated` is read-only.
 
 ### Caches
 
-Magento's caches also go to the work folder, as files, even when `app/etc/env.php` keeps them elsewhere, like in Redis:
+Magento's caches also go to the cache folder, as files, even when `app/etc/env.php` keeps them elsewhere, like in Redis:
 the tests' cache entries never mix with the application's. Which cache types are on still comes from `env.php`.
 
 You never need to clean them. When Behat starts, the extension takes a fingerprint of everything the DI configuration
 is made of: `app/etc/config.php`, `app/etc/env.php`, `app/etc/di.xml`, and the `di.xml` and `module.xml` files of
-every module. When any of them changed, the tests get a new, empty work folder (about 16 ms for 370 modules), and the
+every module. When any of them changed, the tests get a new, empty cache folder (about 16 ms for 370 modules), and the
 previous one is removed. The suite's own DI files are never cached at all.
 
 ### Where it is
 
-`<system temp folder>/behat-magento2-extension/<project>/<fingerprint>`, usually under `/tmp`. Deleting it is always
-safe: the next run makes a new one.
+By default the cache folder is `behat-magento2-extension` in the system temp folder, usually
+`/tmp/behat-magento2-extension`. Set another one with the extension's `cache_dir` option (see
+[Configuration](configuration.md#the-extension)), for example a folder that your CI keeps between runs, or a Docker
+volume: a container that starts with an empty `/tmp` starts with an empty cache, which works but takes longer.
+
+Inside it, every Magento project gets its own folder, and in that, every DI fingerprint (see above):
+
+```text
+behat-magento2-extension/
+└── 1919cd6e…/                  one folder per Magento project
+    └── 70607cdc…/              one folder per DI fingerprint
+        ├── generated/code/     classes Magento generated for the tests
+        └── var/                caches, and Magento's logs (var/log) of the test runs
+```
+
+Deleting the cache folder is always safe: the next run makes a new one.
 
 Delete it after changing the constructor of a class whose factory, proxy or interceptor is already in there: like
 Magento's developer mode, the extension doesn't regenerate an existing class.

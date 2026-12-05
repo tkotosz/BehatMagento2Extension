@@ -33,14 +33,16 @@ final class ObjectManagerBuilder
 {
     private bool $bootstrapLoaded = false;
 
-    private ?WorkFolder $workFolder = null;
+    private ?CacheFolder $cacheFolder = null;
 
     /**
      * @param string $basePath the folder of the Behat configuration: the DI files of the suites are relative to it
+     * @param string $cacheFolderPath the folder for the files Magento writes while the tests run (see CacheFolder)
      */
     public function __construct(
         private readonly string $bootstrapPath,
         private readonly string $basePath,
+        private readonly string $cacheFolderPath,
     ) {
     }
 
@@ -122,12 +124,12 @@ final class ObjectManagerBuilder
 
         $rootDir = $this->rootDir();
         $params = $_SERVER;
-        // folders the project itself configures (MAGE_DIRS) win over the work folder
+        // folders the project itself configures (MAGE_DIRS) win over the cache folder
         $params[Bootstrap::INIT_PARAM_FILESYSTEM_DIR_PATHS] = array_replace(
-            $this->workFolder()->magentoDirectories(),
+            $this->cacheFolder()->magentoDirectories(),
             is_array($params[Bootstrap::INIT_PARAM_FILESYSTEM_DIR_PATHS] ?? null) ? $params[Bootstrap::INIT_PARAM_FILESYSTEM_DIR_PATHS] : []
         );
-        // Magento's caches in files, in the work folder, even when app/etc/env.php puts them elsewhere (like Redis):
+        // Magento's caches in files, in the cache folder, even when app/etc/env.php puts them elsewhere (like Redis):
         // the tests' cache entries never mix with the application's. Which cache types are on still comes from env.php.
         $params[ObjectManagerFactory::INIT_PARAM_DEPLOYMENT_CONFIG] = array_replace(
             ['cache' => ['frontend' => []]],
@@ -289,9 +291,9 @@ final class ObjectManagerBuilder
         $this->bootstrapLoaded = true;
     }
 
-    private function workFolder(): WorkFolder
+    private function cacheFolder(): CacheFolder
     {
-        return $this->workFolder ??= new WorkFolder($this->rootDir());
+        return $this->cacheFolder ??= new CacheFolder($this->rootDir(), $this->cacheFolderPath);
     }
 
     /**

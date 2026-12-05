@@ -17,17 +17,22 @@ use SplFileInfo;
  * project, or in an image built from it, and the project's own generated folder can stay read-only. Classes that are
  * already in the project's generated folder still come from there.
  *
- * Its location is <system temp folder>/behat-magento2-extension/<project>/<DI fingerprint>. The fingerprint is a hash of
+ * Its location is <cache folder option>/<project>/<DI fingerprint> (by default the cache folder option is
+ * behat-magento2-extension in the system temp folder). The fingerprint is a hash of
  * every file the DI configuration is made of (app/etc/config.php, env.php, the di.xml and module.xml files of the
  * modules), so when one of them changes, the tests get a new, empty folder: Magento's caches never hold an out-of-date
  * DI configuration. Folders of earlier fingerprints are removed.
  */
-final class WorkFolder
+final class CacheFolder
 {
     private ?string $path = null;
 
+    /**
+     * @param string $baseFolder the folder of the extension's cache_dir option; this class uses a subfolder of it
+     */
     public function __construct(
         private readonly string $projectRoot,
+        private readonly string $baseFolder,
     ) {
     }
 
@@ -60,7 +65,7 @@ final class WorkFolder
     private function path(): string
     {
         if ($this->path === null) {
-            $projectFolder = sys_get_temp_dir() . '/behat-magento2-extension/' . sha1($this->projectRoot);
+            $projectFolder = $this->baseFolder . '/' . sha1($this->projectRoot);
             $this->path = $projectFolder . '/' . $this->diFingerprint();
             $this->removeOtherFingerprints($projectFolder, $this->path);
         }

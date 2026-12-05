@@ -2,14 +2,22 @@
 
 ## The extension
 
-The extension has one option, `bootstrap`: the path of Magento's `app/bootstrap.php`. By default it's `app/bootstrap.php`
-in the folder of the Behat configuration. Relative paths start from that folder, and `%paths.base%` works too:
+The extension has two options. Both are paths: relative paths start from the folder of the Behat configuration, and
+`%paths.base%` works too.
 
 ```php
-->withExtension(new Extension(Magento2Extension::class, ['bootstrap' => 'magento/app/bootstrap.php']))
+->withExtension(new Extension(Magento2Extension::class, [
+    'bootstrap' => 'magento/app/bootstrap.php',
+    'cache_dir' => 'var/behat-cache',
+]))
 ```
 
-When the file doesn't exist, Behat stops with:
+| Option | Default | Meaning |
+|---|---|---|
+| `bootstrap` | `app/bootstrap.php` | Magento's `app/bootstrap.php`. |
+| `cache_dir` | `behat-magento2-extension` in the system temp folder (usually `/tmp`) | The cache folder: where Magento writes its generated classes, caches and logs while the tests run (see [Built projects and CI](built-projects.md#where-it-is)). |
+
+When the bootstrap file doesn't exist, Behat stops with:
 
 ```text
 Magento's bootstrap file was not found at <path>. Set its path in the bootstrap option of the extension.
