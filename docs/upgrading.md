@@ -83,4 +83,6 @@ suite lists, so the overrides live with the tests:
 - The special handling of the Page Object extension. `sensiolabs/behat-page-object-extension` only supports Behat 3;
   the page objects of `friends-of-behat/page-object-extension` work with version 3 (see
   [Page objects](injecting-services.md#page-objects)).
-- Logging in an admin user when the area is `adminhtml`.
+- Logging in an admin user and setting `isSecureArea` when the area is `adminhtml`. Magento allows deleting in that area
+  anyway; for other areas, and for logging in an admin, see
+  [Deleting data, and the logged-in admin](areas-and-test-doubles.md#deleting-data-and-the-logged-in-admin).

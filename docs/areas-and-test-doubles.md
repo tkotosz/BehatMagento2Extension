@@ -29,6 +29,48 @@ For such code, run the suite without an area:
 The DI configuration is then the global one, as under `bin/magento`, and the code under test sets the area code
 itself. The suite's DI files (below) work the same way.
 
+### Deleting data, and the logged-in admin
+
+Two things Magento's code checks that a test may need to set up itself, in a `#[BeforeScenario]` hook (every scenario
+starts with a fresh object manager, so the hook sets them up again for each one):
+
+- **`isSecureArea`**: outside the admin area, Magento only deletes protected models (products, categories, customers,
+  orders, stores, websites, reviews, ...) when this flag is in its registry. Without it, `delete()` fails with "Delete
+  operation is forbidden for current area". That's often needed when tests clean up their data. In the `adminhtml`,
+  `webapi_rest` and `webapi_soap` areas Magento allows these deletes anyway.
+- **The logged-in admin user**: code that reads the current admin from the backend session (like ACL checks) needs a
+  user there. Load a real one, so it has its real role and permissions. This needs the database.
+
+```php
+use Behat\Behat\Context\Context;
+use Behat\Hook\BeforeScenario;
+use Magento\Backend\Model\Auth\Session as AdminSession;
+use Magento\Framework\Registry;
+use Magento\User\Model\UserFactory;
+
+class AdminContext implements Context
+{
+    public function __construct(
+        private readonly Registry $registry,
+        private readonly AdminSession $adminSession,
+        private readonly UserFactory $userFactory,
+    ) {
+    }
+
+    #[BeforeScenario]
+    public function allowDeleting(): void
+    {
+        $this->registry->register('isSecureArea', true);
+    }
+
+    #[BeforeScenario]
+    public function logInTheAdmin(): void
+    {
+        $this->adminSession->setUser($this->userFactory->create()->loadByUsername('test-admin'));
+    }
+}
+```
+
 ## Replacing services with test doubles
 
 A suite can list di.xml files of its own, which apply on top of its area. Use them to replace services with test

@@ -432,3 +432,134 @@ Feature: Running a suite in a Magento area
     When I run Behat
     Then it should fail with 'The Magento area "storefront" does not exist. The areas of this project are: global, '
     And I should see the message "(or none for no area)."
+
+  Scenario: isSecureArea set in a hook lets Magento delete protected models, in that scenario only
+    Given I have the context file "AdminContext.php":
+      """
+      <?php
+
+      use Behat\Behat\Context\Context;
+      use Behat\Hook\BeforeScenario;
+      use Magento\Framework\Registry;
+
+      class AdminContext implements Context
+      {
+          public function __construct(private readonly Registry $registry)
+          {
+          }
+
+          #[BeforeScenario('@secure')]
+          public function allowDeleting(): void
+          {
+              $this->registry->register('isSecureArea', true);
+          }
+      }
+      """
+    And I have the context:
+      """
+      <?php
+
+      use Behat\Behat\Context\Context;
+      use Behat\Step\Then;
+      use Magento\Framework\Model\ActionValidator\RemoveAction;
+      use Magento\Store\Model\Store;
+
+      class FeatureContext implements Context
+      {
+          #[Then('Magento :allows deleting a store')]
+          public function magentoAllowsDeletingAStore(string $allows, RemoveAction $removeAction): void
+          {
+              // Magento's check only looks at the class of the model: a store without its dependencies will do
+              $store = (new ReflectionClass(Store::class))->newInstanceWithoutConstructor();
+              $allowed = $removeAction->isAllowed($store);
+
+              if ($allowed !== ($allows === 'allows')) {
+                  throw new RuntimeException('Deleting a store is ' . ($allowed ? 'allowed' : 'forbidden'));
+              }
+          }
+      }
+      """
+    And I have the feature:
+      """
+      Feature: Deleting
+
+        @secure
+        Scenario: In a secure area
+          Then Magento "allows" deleting a store
+
+        Scenario: Not in a secure area
+          Then Magento "forbids" deleting a store
+      """
+    And I have the configuration:
+      """
+      <?php
+
+      use Behat\Config\Config;
+      use Behat\Config\Extension;
+      use Behat\Config\Profile;
+      use Behat\Config\Suite;
+      use Bex\Behat\Magento2Extension\ServiceContainer\Magento2Extension;
+
+      return (new Config())->withProfile(
+          (new Profile('default'))
+              ->withExtension(new Extension(Magento2Extension::class))
+              ->withSuite(new Suite('default', [
+                  'contexts' => ['AdminContext', 'FeatureContext'],
+                  'magento' => [],
+              ]))
+      );
+      """
+    When I run Behat
+    Then it should pass with "2 scenarios (2 passed)"
+
+  Scenario: In the adminhtml area Magento allows deleting protected models anyway
+    Given I have the context:
+      """
+      <?php
+
+      use Behat\Behat\Context\Context;
+      use Behat\Step\Then;
+      use Magento\Framework\Model\ActionValidator\RemoveAction;
+      use Magento\Store\Model\Store;
+
+      class FeatureContext implements Context
+      {
+          #[Then('Magento allows deleting a store')]
+          public function magentoAllowsDeletingAStore(RemoveAction $removeAction): void
+          {
+              $store = (new ReflectionClass(Store::class))->newInstanceWithoutConstructor();
+
+              if (!$removeAction->isAllowed($store)) {
+                  throw new RuntimeException('Deleting a store is forbidden');
+              }
+          }
+      }
+      """
+    And I have the feature:
+      """
+      Feature: Deleting
+
+        Scenario: In the admin area
+          Then Magento allows deleting a store
+      """
+    And I have the configuration:
+      """
+      <?php
+
+      use Behat\Config\Config;
+      use Behat\Config\Extension;
+      use Behat\Config\Profile;
+      use Behat\Config\Suite;
+      use Bex\Behat\Magento2Extension\ServiceContainer\Magento2Extension;
+
+      return (new Config())->withProfile(
+          (new Profile('default'))
+              ->withExtension(new Extension(Magento2Extension::class))
+              ->withSuite(new Suite('default', [
+                  'contexts' => ['FeatureContext'],
+                  'magento' => ['area' => 'adminhtml'],
+              ]))
+      );
+      """
+    When I run Behat
+    Then it should pass with "1 scenario (1 passed)"
