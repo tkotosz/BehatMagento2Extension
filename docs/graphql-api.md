@@ -18,6 +18,7 @@ Magento requires Guzzle (`guzzlehttp/guzzle`), so every Magento project has it. 
 namespace Acme\Test;
 
 use GuzzleHttp\Client;
+use Magento\Framework\UrlInterface;
 use Magento\Store\Model\StoreManagerInterface;
 
 class GraphQlClient
@@ -34,7 +35,9 @@ class GraphQlClient
      */
     public function query(string $query, array $variables = [], ?string $customerToken = null): array
     {
-        $response = $this->http->post($this->storeManager->getStore()->getBaseUrl() . 'graphql', [
+        $baseUrl = $this->storeManager->getStore()->getBaseUrl(UrlInterface::URL_TYPE_WEB, true);
+
+        $response = $this->http->post($baseUrl . 'graphql', [
             'json' => ['query' => $query, 'variables' => $variables],
             'headers' => $customerToken !== null ? ['Authorization' => 'Bearer ' . $customerToken] : [],
         ]);
@@ -44,8 +47,15 @@ class GraphQlClient
 }
 ```
 
-The URL comes from the store's base URL in Magento's configuration, so the same suite works on every environment that
-has a web server running Magento.
+The URL comes from Magento's configuration, so the same suite works on every environment that has a web server running
+Magento:
+
+- `getStore()` without an argument is the default store view of the default website. Nothing in the tests chooses a
+  store, so Magento resolves it like it does for `bin/magento` commands. For another store view, send its code in
+  GraphQL's `Store` header.
+- `getBaseUrl(UrlInterface::URL_TYPE_WEB, true)` is the secure base URL (`web/secure/base_url`). Without arguments,
+  `getBaseUrl()` would give the unsecure link URL here, because the test process has no secure request: often an
+  `http://` URL that redirects, and an HTTP client follows a redirect of a POST request with a GET, without the query.
 
 ## A scenario
 
