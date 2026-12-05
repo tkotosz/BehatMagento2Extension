@@ -233,3 +233,77 @@ Feature: Configuring the extension
       | ['area' => '']                 | area must be the code of a Magento area, like global, frontend or adminhtml, or none |
       | ['di' => 'di.xml']             | di must be a list of di.xml files, like ['features/bootstrap/di.xml']         |
       | ['di' => [['x']]]              | di must only contain paths of di.xml files, like 'features/bootstrap/di.xml'  |
+
+  Scenario: Without app/etc/env.php, Magento's caches are on
+    # without env.php all of Magento's cache types are off, which would make every scenario read the whole DI
+    # configuration again: the extension turns them on, without writing an env.php
+    Given the Magento module "Magento_Store" is enabled
+    And the Magento project has no app/etc/env.php
+    And I have the feature:
+      """
+      Feature: Something
+
+        Scenario: Something
+          Then Magento runs in the "global" area
+      """
+    And I have the configuration:
+      """
+      <?php
+
+      use Behat\Config\Config;
+      use Behat\Config\Extension;
+      use Behat\Config\Profile;
+      use Behat\Config\Suite;
+      use Bex\Behat\Magento2Extension\ServiceContainer\Magento2Extension;
+
+      return (new Config())->withProfile(
+          (new Profile('default'))
+              ->withExtension(new Extension(Magento2Extension::class, ['cache_dir' => 'behat-cache']))
+              ->withSuite(new Suite('default', [
+                  'contexts' => ['FeatureContext'],
+                  'magento' => [],
+              ]))
+      );
+      """
+    When I run Behat
+    Then it should pass with "1 scenario (1 passed)"
+    And Magento wrote its cache into the cache folder "behat-cache"
+    And nothing was written to the generated and var folders of the Magento project
+
+  Scenario: A warning when app/etc/env.php turns off the caches of the DI configuration
+    Given the Magento module "Magento_Store" is enabled
+    And the Magento project has the app/etc/env.php:
+      """
+      <?php
+
+      return ['cache_types' => ['config' => 1, 'reflection' => 0]];
+      """
+    And I have the feature:
+      """
+      Feature: Something
+
+        Scenario: Something
+          Then Magento runs in the "global" area
+      """
+    And I have the configuration:
+      """
+      <?php
+
+      use Behat\Config\Config;
+      use Behat\Config\Extension;
+      use Behat\Config\Profile;
+      use Behat\Config\Suite;
+      use Bex\Behat\Magento2Extension\ServiceContainer\Magento2Extension;
+
+      return (new Config())->withProfile(
+          (new Profile('default'))
+              ->withExtension(new Extension(Magento2Extension::class, ['cache_dir' => 'behat-cache']))
+              ->withSuite(new Suite('default', [
+                  'contexts' => ['FeatureContext'],
+                  'magento' => [],
+              ]))
+      );
+      """
+    When I run Behat
+    Then it should pass with "1 scenario (1 passed)"
+    And I should see the message "Warning: these Magento cache types are off in app/etc/env.php: reflection, compiled_config."

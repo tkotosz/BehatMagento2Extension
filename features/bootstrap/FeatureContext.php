@@ -190,6 +190,12 @@ class FeatureContext implements Context
         );
     }
 
+    #[Given('the Magento project has no app\/etc\/env.php')]
+    public function theMagentoProjectHasNoEnvPhp(): void
+    {
+        $this->filesystem->remove($this->workingDirectory . '/app/etc/env.php');
+    }
+
     #[Given('the Magento project has the app\/etc\/env.php:')]
     public function theMagentoProjectHasTheEnvPhp(PyStringNode $content): void
     {

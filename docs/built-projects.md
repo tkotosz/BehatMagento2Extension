@@ -35,7 +35,8 @@ plugin from the suite's DI files, or the factory of a test double. That also wor
 ### Caches
 
 Magento's caches also go to the cache folder, as files, even when `app/etc/env.php` keeps them elsewhere, like in Redis:
-the tests' cache entries never mix with the application's. Which cache types are on still comes from `env.php`.
+the tests' cache entries never mix with the application's. Which cache types are on still comes from `env.php`
+(without one, all of them are on: see [No database needed](#no-database-needed)).
 
 You never need to clean them. When Behat starts, the extension takes a fingerprint of everything the DI configuration
 is made of: `app/etc/config.php`, `app/etc/env.php`, `app/etc/di.xml`, the `di.xml`, `module.xml` and
@@ -78,3 +79,11 @@ servers.
 The extension needs Magento's code and `app/etc/config.php`, not an installed Magento. Suites whose test doubles
 replace the database (see [Areas and test doubles](areas-and-test-doubles.md)) run without a database, search engine or
 `app/etc/env.php`. That's handy in CI and right after building an image.
+
+Without an `app/etc/env.php`, Magento has all of its cache types off, so every scenario would read and merge the whole
+DI configuration again: on a full Magento 2.4.9 project, a suite of 11 scenarios took 2.5 minutes that way, instead of
+10 seconds (under a second once the cache is filled). So for a project without `env.php`, the extension turns all cache
+types on for the tests (it doesn't write an `env.php`).
+
+A project with an `env.php` keeps its own `cache_types`. When they turn off one of the cache types that keep the DI
+configuration (`config`, `reflection`, `compiled_config`), Behat shows a warning, because the tests are then slow.
