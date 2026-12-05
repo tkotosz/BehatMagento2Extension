@@ -139,6 +139,37 @@ class ProductPage
 
 Contexts can also implement `MinkAwareContext` or extend `RawMinkContext`, as usual.
 
+### Mink's parameters
+
+With Behat's MinkExtension, `Bex\Behat\Magento2Extension\Mink\MinkParameters` is a Behat service too: the
+configuration of the MinkExtension (`base_url`, the sessions, ...), read-only, like an array:
+`$minkParameters['base_url']`.
+
+## Page objects
+
+The page objects of [friends-of-behat/page-object-extension](https://github.com/FriendsOfBehat/PageObjectExtension)
+(`Page`, `Element`) work with Mink's session and parameters from above. Their constructor takes
+`array|\ArrayAccess $minkParameters`, which isn't a class, so Magento can't fill it in. Give your pages and elements a
+small base class whose constructor names the classes:
+
+```php
+use Behat\Mink\Session;
+use Bex\Behat\Magento2Extension\Mink\MinkParameters;
+use FriendsOfBehat\PageObjectExtension\Page\Page;
+
+abstract class ShopPage extends Page
+{
+    public function __construct(Session $session, MinkParameters $minkParameters)
+    {
+        parent::__construct($session, $minkParameters);
+    }
+}
+```
+
+The same for `Element`. Then your pages (`class ProductPage extends ShopPage`) can be injected like any other class,
+into contexts, steps and other classes, with no configuration, and they can take Magento services in their constructor
+too.
+
 ## When Magento can't create a service
 
 Behat stops the scenario with Magento's reason, for example for an interface without a preference:

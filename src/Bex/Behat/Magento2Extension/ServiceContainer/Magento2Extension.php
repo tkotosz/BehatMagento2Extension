@@ -14,6 +14,7 @@ use Bex\Behat\Magento2Extension\Listener\ObjectManagerLifecycle;
 use Bex\Behat\Magento2Extension\Magento\BehatServices;
 use Bex\Behat\Magento2Extension\Magento\ObjectManagerBuilder;
 use Bex\Behat\Magento2Extension\Magento\ObjectManagerHolder;
+use Bex\Behat\Magento2Extension\Mink\MinkParameters;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -43,6 +44,8 @@ final class Magento2Extension implements Extension
     private const OBJECT_MANAGER_LIFECYCLE_ID = 'bex_magento2.object_manager_lifecycle';
 
     private const BEHAT_SERVICES_ID = 'bex_magento2.behat_services';
+
+    private const MINK_PARAMETERS_ID = 'bex_magento2.mink_parameters';
 
 
     public function getConfigKey(): string
@@ -136,6 +139,17 @@ final class Magento2Extension implements Extension
     public function process(ContainerBuilder $container): void
     {
         $this->setUpMagentoSuites($container);
+        $this->addMinkParameters($container);
+    }
+
+    /**
+     * With Behat's MinkExtension, its configuration as a service, like FriendsOfBehat's SymfonyExtension has it
+     */
+    private function addMinkParameters(ContainerBuilder $container): void
+    {
+        if ($container->hasParameter('mink.parameters')) {
+            $container->setDefinition(self::MINK_PARAMETERS_ID, new Definition(MinkParameters::class, ['%mink.parameters%']));
+        }
     }
 
     /**

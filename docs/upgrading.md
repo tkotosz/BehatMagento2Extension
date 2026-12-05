@@ -80,5 +80,7 @@ suite lists, so the overrides live with the tests:
   [Injecting services](injecting-services.md#helper-classes)). The services of Behat and its extensions, like Mink, are
   injected into them, and into contexts and steps, by class or by id, without configuration (see
   [Services of Behat and its extensions](injecting-services.md#services-of-behat-and-its-extensions)).
-- The special handling of the Page Object extension.
+- The special handling of the Page Object extension. `sensiolabs/behat-page-object-extension` only supports Behat 3;
+  the page objects of `friends-of-behat/page-object-extension` work with version 3 (see
+  [Page objects](injecting-services.md#page-objects)).
 - Logging in an admin user when the area is `adminhtml`.

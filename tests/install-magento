@@ -65,7 +65,8 @@ install_project() {
     # Mink, for the scenarios about Mink (tagged @mink). Its Behat 4 extension needs PHP 8.3 or newer: where it can't be
     # installed, those scenarios are skipped (see behat.php)
     if ! composer require --dev --no-interaction --no-progress --update-with-all-dependencies \
-        friends-of-behat/mink-extension:^3.0 behat/mink-browserkit-driver symfony/http-client; then
+        friends-of-behat/mink-extension:^3.0 behat/mink-browserkit-driver symfony/http-client \
+        friends-of-behat/page-object-extension:^0.4; then
         echo "Mink could not be installed: the @mink scenarios will be skipped"
     fi
 
