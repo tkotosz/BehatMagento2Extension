@@ -354,6 +354,39 @@ Feature: Running a suite in a Magento area
     When I run Behat
     Then it should pass with "1 scenario (1 passed)"
 
+  Scenario: After Composer installed packages, the application's regeneration flag stays
+    # Composer leaves var/.regenerate for the application, which clears its generated folders when it starts next
+    Given Composer asked the Magento project to make its generated classes again
+    And I have the feature:
+      """
+      Feature: Greeting
+
+        Scenario: Greeting
+          Then the greeting is "global" in the "global" area
+      """
+    And I have the configuration:
+      """
+      <?php
+
+      use Behat\Config\Config;
+      use Behat\Config\Extension;
+      use Behat\Config\Profile;
+      use Behat\Config\Suite;
+      use Bex\Behat\Magento2Extension\ServiceContainer\Magento2Extension;
+
+      return (new Config())->withProfile(
+          (new Profile('default'))
+              ->withExtension(new Extension(Magento2Extension::class))
+              ->withSuite(new Suite('default', [
+                  'contexts' => ['FeatureContext'],
+                  'magento' => [],
+              ]))
+      );
+      """
+    When I run Behat
+    Then it should pass with "1 scenario (1 passed)"
+    And the Magento project still has its var/.regenerate flag
+
   Scenario: Magento's caches stay apart from the application's, even when it keeps them in Redis
     Given the Magento project has the app/etc/env.php:
       """
