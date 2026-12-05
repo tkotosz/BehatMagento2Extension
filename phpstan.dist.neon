@@ -1,0 +1,8 @@
+# Static analysis on the strictest level. Run it with:
+#   docker compose run --rm php bin/phpstan
+parameters:
+    level: max
+    paths:
+        - src
+        - features/bootstrap
+        - behat.php

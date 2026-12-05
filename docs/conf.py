@@ -1,58 +1,26 @@
-# Configuration file for the Sphinx documentation builder.
-#
-# This file only contains a selection of the most common options. For a full
-# list see the documentation:
-# https://www.sphinx-doc.org/en/master/usage/configuration.html
-
-# -- Path setup --------------------------------------------------------------
-
-# If extensions (or modules to document with autodoc) are in another directory,
-# add these directories to sys.path here. If the directory is relative to the
-# documentation root, use os.path.abspath to make it absolute, like shown here.
-#
-# import os
-# import sys
-# sys.path.insert(0, os.path.abspath('.'))
-import sphinx_rtd_theme
-
-# -- Project information -----------------------------------------------------
+# Sphinx configuration of the documentation, published at https://behat-magento-2-extension.readthedocs.io/
+# The pages are Markdown files (MyST). Build locally with:
+#   docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/app -w /app python:3.13-slim sh -c \
+#     'pip install -q --user -r docs/requirements.txt && python -m sphinx -W --keep-going docs docs/_build/html'
 
 project = 'Behat Magento 2 Extension'
-copyright = '2020, Tibor Kotosz'
 author = 'Tibor Kotosz'
+copyright = 'Tibor Kotosz'
 
+extensions = ['myst_parser']
+source_suffix = {'.md': 'markdown'}
+exclude_patterns = ['_build']
 
-# -- General configuration ---------------------------------------------------
+# headings get anchors, so pages can link to sections: [text](configuration.md#the-magento-setting)
+myst_heading_anchors = 3
 
-# Add any Sphinx extension module names here, as strings. They can be
-# extensions coming with Sphinx (named 'sphinx.ext.*') or your custom
-# ones.
-extensions = [
-]
+html_theme = 'shibuya'
+html_theme_options = {
+    'github_url': 'https://github.com/tkotosz/BehatMagento2Extension',
+}
 
-# Add any paths that contain templates here, relative to this directory.
-templates_path = ['_templates']
-
-# List of patterns, relative to source directory, that match files and
-# directories to ignore when looking for source files.
-# This pattern also affects html_static_path and html_extra_path.
-exclude_patterns = ['_build', 'Thumbs.db', '.DS_Store']
-
-# The suffix of source filenames.
-source_suffix = '.rst'
-
-# The master toctree document.
-master_doc = 'index'
-
-
-# -- Options for HTML output -------------------------------------------------
-
-# The theme to use for HTML and HTML Help pages.  See the documentation for
-# a list of builtin themes.
-html_theme = 'sphinx_rtd_theme'
-html_theme_path = [sphinx_rtd_theme.get_html_theme_path()]
-
-# Add any paths that contain custom static files (such as style sheets) here,
-# relative to this directory. They are copied after the builtin static files,
-# so a file named "default.css" will overwrite the builtin "default.css".
-html_static_path = ['_static']
+# Highlight PHP snippets that don't start with <?php (Pygments' PHP lexer needs that tag, or startinline)
+highlight_options = {
+    'php': {'startinline': True},
+}
+html_title = 'Behat Magento 2 Extension'

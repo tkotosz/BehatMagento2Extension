@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+#
+# Builds the two Magento projects the tests run against, in build/ (git-ignored):
+#
+#   build/magento           Magento's code installed with Composer, plus Behat, Mink (where possible) and this extension
+#                           (as a symlink to this repository). Not installed: no database, no search engine, no app/etc/env.php. Every test
+#                           scenario makes its own small project that uses this one's vendor folder.
+#
+#   build/magento-compiled  A copy set up like a built Docker image: a test module, compiled DI (setup:di:compile),
+#                           production mode with all caches on, and a read-only generated folder. After compiling, the
+#                           module's di.xml is changed, so the compiled DI in generated/metadata no longer matches it:
+#                           the tests use that to check that the extension reads the di.xml files, not the compiled DI.
+#
+# The Magento version comes from MAGENTO_VERSION (default 2.4.9), as a version or a constraint like 2.4.7.*, and the
+# Behat version from BEHAT_VERSION (default ^4.0, the newest Behat 4; CI also tests the lowest one, 4.0.0).
+# Magento's packages come from the Mage-OS mirror (https://mirror.mage-os.org/), which needs no access keys.
+# A project that already exists for the same version is kept.
+#
+# Usage: tests/install-magento
+
+set -euo pipefail
+
+# Older Magento lines need package versions that have security advisories (2.4.7 needs league/flysystem 2.x), which
+# Composer refuses to install by default. These projects only run the tests of this extension and are never deployed.
+export COMPOSER_NO_BLOCKING=1
+
+MAGENTO_VERSION="${MAGENTO_VERSION:-2.4.9}"
+BEHAT_VERSION="${BEHAT_VERSION:-^4.0}"
+# what build/ was made for: a project made for other versions is replaced
+VERSIONS="Magento $MAGENTO_VERSION, Behat $BEHAT_VERSION"
+MIRROR="https://mirror.mage-os.org/"
+REPOSITORY_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+BUILD_DIR="$REPOSITORY_ROOT/build"
+PROJECT="$BUILD_DIR/magento"
+COMPILED_PROJECT="$BUILD_DIR/magento-compiled"
+
+# the compiled project's generated folder is read-only: make it writable again, so it can be removed
+remove_compiled_project() {
+    if [[ -d "$COMPILED_PROJECT/generated" ]]; then
+        chmod -R u+w "$COMPILED_PROJECT/generated"
+    fi
+    rm -rf "$COMPILED_PROJECT"
+}
+
+install_project() {
+    if [[ -f "$PROJECT/.magento-version" && "$(cat "$PROJECT/.magento-version")" == "$VERSIONS" ]]; then
+        echo "Keeping $PROJECT ($VERSIONS)"
+        return
+    fi
+
+    remove_compiled_project
+    rm -rf "$PROJECT"
+    mkdir -p "$BUILD_DIR"
+
+    echo "Installing Magento $MAGENTO_VERSION code into $PROJECT"
+    composer create-project --no-interaction --no-progress --repository-url="$MIRROR" \
+        magento/project-community-edition="$MAGENTO_VERSION" "$PROJECT"
+
+    cd "$PROJECT"
+    # the project points at repo.magento.com, which needs access keys: use the mirror instead
+    composer config --unset repositories.0
+    composer config repositories.mage-os composer "$MIRROR"
+    # this repository, symlinked, so the tests always run the current code of the extension
+    composer config repositories.extension \
+        '{"type": "path", "url": "../..", "options": {"symlink": true, "versions": {"bex/behat-magento2-extension": "3.0.x-dev"}}}'
+    composer require --dev --no-interaction --no-progress --update-with-all-dependencies \
+        "behat/behat:$BEHAT_VERSION" bex/behat-magento2-extension:3.0.x-dev
+
+    # Mink, for the scenarios about Mink (tagged @mink). Its Behat 4 extension (friends-of-behat/mink-extension 3) needs
+    # PHP 8.3 and Symfony 7.4 or newer, so not with Magento 2.4.7 (Symfony 6.4): there, those scenarios are skipped (see
+    # behat.php). A dry run checks first, quietly, so where it can't be installed there's no error output
+    local mink_packages=(friends-of-behat/mink-extension:^3.0 behat/mink-browserkit-driver symfony/http-client
+        friends-of-behat/page-object-extension:^0.4)
+    if composer require --dev --dry-run --no-interaction --no-progress --update-with-all-dependencies \
+        "${mink_packages[@]}" >/dev/null 2>&1; then
+        composer require --dev --no-interaction --no-progress --update-with-all-dependencies "${mink_packages[@]}"
+    else
+        echo "Mink can't be installed with this Magento and PHP version (it needs PHP 8.3 and Symfony 7.4 or newer):"
+        echo "the @mink scenarios will be skipped"
+    fi
+
+    echo "$VERSIONS" > .magento-version
+    cd "$REPOSITORY_ROOT"
+}
+
+install_compiled_project() {
+    if [[ -f "$COMPILED_PROJECT/.magento-version" ]]; then
+        echo "Keeping $COMPILED_PROJECT"
+        return
+    fi
+
+    remove_compiled_project
+    mkdir -p "$COMPILED_PROJECT"
+
+    echo "Making the compiled copy in $COMPILED_PROJECT"
+    # everything is copied, except the vendor folder: its files are hard links (the copy is fast and takes no space)
+    for path in "$PROJECT"/* "$PROJECT"/.[!.]*; do
+        [[ -e "$path" ]] || continue
+        if [[ "$(basename "$path")" == "vendor" ]]; then
+            cp -al "$path" "$COMPILED_PROJECT/vendor"
+        elif [[ "$(basename "$path")" != ".magento-version" ]]; then
+            cp -a "$path" "$COMPILED_PROJECT/"
+        fi
+    done
+
+    local module="$COMPILED_PROJECT/app/code/Fixture/BuiltImage"
+    mkdir -p "$module"
+    cp -a "$REPOSITORY_ROOT/tests/built-image-module/." "$module/"
+
+    cat > "$COMPILED_PROJECT/app/etc/config.php" <<'PHP'
+<?php
+return ['modules' => ['Magento_Store' => 1, 'Magento_Theme' => 1, 'Magento_Eav' => 1, 'Fixture_BuiltImage' => 1]];
+PHP
+
+    # no Composer commands from here on: they would write into the hard-linked vendor files of the other project
+    cd "$COMPILED_PROJECT"
+    php bin/magento setup:di:compile
+
+    # the di.xml after the build: a different preference and no plugin, so the compiled DI is out of date
+    cp "$module/etc/di.after-build.xml" "$module/etc/di.xml"
+    rm "$module/etc/di.after-build.xml"
+
+    cat > app/etc/env.php <<'PHP'
+<?php
+return [
+    'MAGE_MODE' => 'production',
+    'cache_types' => [
+        'config' => 1, 'compiled_config' => 1, 'layout' => 1, 'block_html' => 1, 'collections' => 1, 'reflection' => 1,
+        'db_ddl' => 1, 'eav' => 1, 'customer_notification' => 1, 'config_integration' => 1,
+        'config_integration_api' => 1, 'full_page' => 1, 'config_webservice' => 1, 'translate' => 1,
+    ],
+];
+PHP
+    chmod -R a-w generated
+
+    echo "$VERSIONS" > .magento-version
+    cd "$REPOSITORY_ROOT"
+}
+
+install_project
+install_compiled_project
