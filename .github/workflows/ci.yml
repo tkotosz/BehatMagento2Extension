@@ -64,7 +64,11 @@ jobs:
           restore-keys: composer-magento-${{ matrix.magento }}-php-${{ matrix.php }}-behat-${{ matrix.behat || 'latest' }}-
 
       - name: Install dependencies
-        run: composer update --no-interaction --no-progress
+        # GitHub refuses a download now and then (HTTP 429), so a failed install is tried again;
+        # what was already downloaded is kept
+        run: |
+          install() { composer update --no-interaction --no-progress; }
+          install || { sleep 20; install; } || { sleep 60; install; }
 
       - name: Install the Magento projects the tests run against
         run: tests/install-magento
@@ -95,7 +99,10 @@ jobs:
           tools: composer:v2
 
       - name: Install dependencies
-        run: composer update --no-interaction --no-progress
+        # tried again, as above
+        run: |
+          install() { composer update --no-interaction --no-progress; }
+          install || { sleep 20; install; } || { sleep 60; install; }
 
       - name: Run PHPStan
         run: bin/phpstan --no-progress
